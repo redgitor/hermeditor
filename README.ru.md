@@ -2,6 +2,10 @@
 
 [English](README.md) | Русский
 
+<p align="center">
+  <img src="docs/logo.png" width="520" alt="hermeditor">
+</p>
+
 Локальная UXP-панель для Premiere Pro: кнопки с готовыми задачами и чат передают запрос
 в локальный **Hermes** (через его шлюз), а Hermes выполняет работу — в том числе управляет
 самим Premiere через MCP `premiere-pro`. Интернет не нужен, всё крутится на твоём компьютере.

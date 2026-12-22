@@ -2,6 +2,10 @@
 
 English | [Русский](README.ru.md)
 
+<p align="center">
+  <img src="docs/logo.png" width="520" alt="hermeditor">
+</p>
+
 A local UXP panel for Premiere Pro: task buttons and a chat send your request to a local
 **Hermes** agent (via its gateway) and Hermes does the work — including driving Premiere
 itself through the `premiere-pro` MCP. No internet needed, everything runs on your machine.

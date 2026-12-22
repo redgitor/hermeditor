@@ -74,6 +74,10 @@ def main() -> int:
     for d in DOCS:
         if (ROOT / d).exists():
             shutil.copy2(ROOT / d, out / d)
+    # картинки для README (docs/logo.png) — в архив в подпапке docs/
+    if (ROOT / "docs" / "logo.png").exists():
+        (out / "docs").mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / "docs" / "logo.png", out / "docs" / "logo.png")
     # установщик (install.cmd + install.ps1) кладётся в комплект рядом с файлами плагина
     inst = ROOT / "tools" / "installer"
     for f in ("install.cmd", "install.ps1"):
@@ -89,6 +93,8 @@ def main() -> int:
     if arc.exists():
         arc.unlink()
     names = FILES + [ccx.name] + [d for d in DOCS if (out / d).exists()] + [f for f in ("install.cmd", "install.ps1") if (out / f).exists()]
+    if (out / "docs" / "logo.png").exists():
+        names.append("docs/logo.png")
     if SEVENZ.exists():
         names_win = [n.replace("/", "\\") for n in names]
         cmd = [str(SEVENZ), "a", "-t7z", "-mx=9", str(arc)] + names_win
