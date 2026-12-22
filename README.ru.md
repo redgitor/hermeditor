@@ -45,7 +45,7 @@
    - проверит, что Premiere закрыт (если открыт — попросит закрыть и выйти);
    - удалит старую версию hermeditor, если она была установлена;
    - скопирует файлы плагина и `assets` в
-     `C:\Program Files\Common Files\Adobe\UXP\Plugins\External\com.hermeditor.ai-action-panel_<версия>`;
+     `C:\Program Files\Common Files\Adobe\UXP\Plugins\External\com.redgitor.hermeditor_<версия>`;
    - зарегистрирует плагин в Premiere (файл `PluginsInfo\premierepro.json`);
    - перенесёт настройки прежней версии (кнопки, ключ, список моделей), если у новой их ещё нет.
 5. Запустите Premiere Pro и откройте панель: **Окно → Расширения → hermeditor**.
@@ -55,13 +55,13 @@
 1. Закройте Premiere Pro.
 2. Создайте папку:
    ```
-   C:\Program Files\Common Files\Adobe\UXP\Plugins\External\com.hermeditor.ai-action-panel_1.1.0
+   C:\Program Files\Common Files\Adobe\UXP\Plugins\External\com.redgitor.hermeditor_1.1.0
    ```
    (для записи в `Program Files` потребуется подтверждение администратора).
 3. Скопируйте туда `manifest.json`, `index.html`, `styles.css`, `strings.js`, `png.js`, `index.js` и папку `assets`.
 4. Запустите Premiere Pro и откройте панель: **Окно → Расширения → hermeditor**.
 
-> Имя папки — `com.hermeditor.ai-action-panel_<версия>`, суффикс совпадает с версией
+> Имя папки — `com.redgitor.hermeditor_<версия>`, суффикс совпадает с версией
 > плагина. При ручном обновлении старую папку удалите, новую положите на её место,
 > перезапустите Premiere. Версия также видна в шапке панели.
 
@@ -158,7 +158,7 @@
 
 Кнопки, вкладки, папки, ключ, выбранная модель, размер иконок и масштаб текста хранятся
 в файле `store.json` в данных плагина:
-`C:\Users\<Имя>\AppData\Roaming\Adobe\UXP\PluginsStorage\PPRO\26\External\com.hermeditor.ai-action-panel\PluginData\store.json`
+`C:\Users\<Имя>\AppData\Roaming\Adobe\UXP\PluginsStorage\PPRO\26\External\com.redgitor.hermeditor\PluginData\store.json`
 и переживают обновления и перезапуск Premiere. **Ключ API хранится в этом файле открытым
 текстом** — как и в `.env` Hermes: файл локальный, не передавайте его никому.
 
@@ -196,7 +196,7 @@
 | В чате шаблонная фраза «Your request was not processed…» | Ход Hermes упал. Чаще всего — модель не того провайдера: выберите модель заново в списке над чатом. |
 | Список моделей в чате пустой | Впишите идентификаторы вручную в «Модели (список)» в настройках и вернитесь к кнопкам. |
 | Панель не появилась после установки .ccx | Установщик положил файлы в папку пользователя — скопируйте файлы в системную папку (способ 2) и перезапустите Premiere. |
-| Панель есть, но нет в списке Окно → Расширения | Убедитесь, что файлы лежат в `...\UXP\Plugins\External\com.hermeditor.ai-action-panel_<версия>\` и там есть `manifest.json`; перезапустите Premiere. |
+| Панель есть, но нет в списке Окно → Расширения | Убедитесь, что файлы лежат в `...\UXP\Plugins\External\com.redgitor.hermeditor_<версия>\` и там есть `manifest.json`; перезапустите Premiere. |
 | При запуске панели пусто / надпись «Ошибка: …» | В панели теперь показывается текст ошибки — пришлите его в канал, разберёмся. |
 | Не печатает в поле ввода | Кликните внутрь поля; если фокус не ставится — перетащите панель или перезапустите Premiere. |
 

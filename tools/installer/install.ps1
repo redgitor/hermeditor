@@ -4,6 +4,9 @@
 
 $ErrorActionPreference = 'Stop'
 
+# прежние идентификаторы плагина: папки и регистрацию убираем, настройки переносим
+$script:RetiredPluginIds = @('com.hermeditor.ai-action-panel')
+
 function Test-IsAdmin {
     $p = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
     return $p.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
@@ -31,6 +34,7 @@ function Update-PluginRegistry {
     foreach ($p in @($data.plugins)) {
         if ($null -eq $p) { continue }
         if ([string]$p.pluginId -eq $PluginId) { continue }
+        if ($script:RetiredPluginIds -contains [string]$p.pluginId) { continue }
         $kept += $p
     }
     $entry = [pscustomobject]@{
@@ -77,11 +81,41 @@ function Install-Hermeditor {
     if (-not (Test-Path $external)) { New-Item -ItemType Directory -Force -Path $external | Out-Null }
 
     # прошлые версии этого плагина — удаляем (настройки в профиле пользователя не трогаем)
+    $prefixes = @($id + '_') + ($script:RetiredPluginIds | ForEach-Object { $_ + '_' })
     Get-ChildItem -Directory $external -ErrorAction SilentlyContinue | Where-Object {
-        $_.Name -like ($id + '_*')
+        $n = $_.Name
+        $hit = $false
+        foreach ($pfx in $prefixes) { if ($n.StartsWith($pfx)) { $hit = $true } }
+        $hit
     } | ForEach-Object {
         Remove-Item -Recurse -Force $_.FullName
         Write-Host ('Удалена прошлая версия: ' + $_.Name)
+    }
+
+    # перенос настроек (store.json) из хранилища прежнего идентификатора, если у нового их ещё нет
+    $storageRoot = Join-Path $env:APPDATA 'Adobe\UXP\PluginsStorage'
+    if (Test-Path $storageRoot) {
+        $pproRoot = Join-Path $storageRoot 'PPRO'
+        if (Test-Path $pproRoot) {
+            Get-ChildItem -Directory $pproRoot -ErrorAction SilentlyContinue | ForEach-Object {
+                $ext = Join-Path $_.FullName 'External'
+                if (Test-Path $ext) {
+                    $newStore = Join-Path (Join-Path $ext $id) 'PluginData\store.json'
+                    if (-not (Test-Path $newStore)) {
+                        foreach ($oid in $script:RetiredPluginIds) {
+                            $oldStore = Join-Path (Join-Path $ext $oid) 'PluginData\store.json'
+                            if (Test-Path $oldStore) {
+                                $dstDir = Split-Path -Parent $newStore
+                                if (-not (Test-Path $dstDir)) { New-Item -ItemType Directory -Force -Path $dstDir | Out-Null }
+                                Copy-Item -Path $oldStore -Destination $newStore -Force
+                                Write-Host ('Настройки перенесены из прежнего идентификатора: ' + $oid)
+                                break
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     $dst = Join-Path $external ($id + '_' + $ver)

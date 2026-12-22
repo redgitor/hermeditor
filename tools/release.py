@@ -2,8 +2,8 @@
 
 Делает releases/v<ver>/:
   manifest.json, index.html, styles.css, index.js  — снимок исходников версии
-  ai-action-panel-<ver>.ccx                         — пакет для ZXP UXP Installer
-  ai-action-panel-<ver>.7z                          — архив (4 файла + ccx + README + CHANGELOG)
+  hermeditor-<ver>.ccx                              — пакет для ZXP UXP Installer
+  hermeditor-<ver>.7z                               — архив (плагин + ccx + README/CHANGELOG + LICENSE)
   README.md, CHANGELOG.md                           — копии доков для комплекта
 
 Старые релизы не трогает: каждая версия остаётся в releases/v<ver>/.

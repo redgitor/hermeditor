@@ -27,6 +27,7 @@ Fixes and improvements after an internal audit.
 - README updated: bundle contents, `provider::model` format, limitations section.
 - **License — GNU GPL v3.0**: the `LICENSE` text is included in the archive, README has a "License" section; source code — https://github.com/redgitor/hermeditor
 - Documentation in two languages: `README.md` / `README.ru.md` and `CHANGELOG.md` / `CHANGELOG.ru.md` (English is the primary README).
+- **Plugin id**: now `com.redgitor.hermeditor`, the install folder is `com.redgitor.hermeditor_<version>`; the installer migrates settings from the previous id and removes the old registration.
 
 ## 1.0.1 — December 20, 2026
 

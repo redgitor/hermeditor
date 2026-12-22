@@ -45,7 +45,7 @@ The bundle (`hermeditor-1.1.0.7z`) contains:
    - checks that Premiere is closed (if not, asks to close it and exit);
    - removes the previous hermeditor version if installed;
    - copies the plugin files and `assets` into
-     `C:\Program Files\Common Files\Adobe\UXP\Plugins\External\com.hermeditor.ai-action-panel_<version>`;
+     `C:\Program Files\Common Files\Adobe\UXP\Plugins\External\com.redgitor.hermeditor_<version>`;
    - registers the plugin in Premiere (`PluginsInfo\premierepro.json`);
    - migrates settings of the previous version (buttons, key, model list) if the new one has none yet.
 5. Start Premiere Pro and open the panel: **Window → Extensions → hermeditor**.
@@ -55,13 +55,13 @@ The bundle (`hermeditor-1.1.0.7z`) contains:
 1. Close Premiere Pro.
 2. Create the folder:
    ```
-   C:\Program Files\Common Files\Adobe\UXP\Plugins\External\com.hermeditor.ai-action-panel_1.1.0
+   C:\Program Files\Common Files\Adobe\UXP\Plugins\External\com.redgitor.hermeditor_1.1.0
    ```
    (writing to `Program Files` needs administrator confirmation).
 3. Copy `manifest.json`, `index.html`, `styles.css`, `strings.js`, `png.js`, `index.js` and the `assets` folder there.
 4. Start Premiere Pro and open the panel: **Window → Extensions → hermeditor**.
 
-> The folder name is `com.hermeditor.ai-action-panel_<version>`, the suffix matches the plugin
+> The folder name is `com.redgitor.hermeditor_<version>`, the suffix matches the plugin
 > version. When updating manually, delete the old folder, put the new one in its place,
 > restart Premiere. The version is also shown in the panel header.
 
@@ -158,7 +158,7 @@ button list → "＋ New button…"** (same menu: "New folder…", export/import
 
 Buttons, tabs, folders, the key, the selected model, icon size and text scale are stored in
 `store.json` in the plugin data folder:
-`C:\Users\<Name>\AppData\Roaming\Adobe\UXP\PluginsStorage\PPRO\26\External\com.hermeditor.ai-action-panel\PluginData\store.json`
+`C:\Users\<Name>\AppData\Roaming\Adobe\UXP\PluginsStorage\PPRO\26\External\com.redgitor.hermeditor\PluginData\store.json`
 and survive updates and Premiere restarts. **The API key is stored in this file as plain
 text** — just like in Hermes' `.env`: the file is local, do not share it.
 
@@ -202,7 +202,7 @@ To roll back, simply install the previous archive again.
 | Chat shows the template phrase "Your request was not processed…" | The Hermes turn failed. Most often the model belongs to another provider: pick the model again in the list above the chat. |
 | Model list in the chat is empty | Add model ids manually in "Models (list)" in settings and go back to the buttons. |
 | Panel did not appear after installing the .ccx | The installer put files into the user folder — copy the files into the system folder (option 2) and restart Premiere. |
-| Panel exists but is not in Window → Extensions | Make sure the files are in `...\UXP\Plugins\External\com.hermeditor.ai-action-panel_<version>\` and `manifest.json` is there; restart Premiere. |
+| Panel exists but is not in Window → Extensions | Make sure the files are in `...\UXP\Plugins\External\com.redgitor.hermeditor_<version>\` and `manifest.json` is there; restart Premiere. |
 | Empty panel on start / "Error: …" text | The panel now shows the error text — send it to the channel and we'll look into it. |
 | Typing does not work in the input field | Click inside the field; if focus does not stick — drag the panel or restart Premiere. |
 
