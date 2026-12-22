@@ -7,7 +7,7 @@ Version format: `MAJOR.MINOR.PATCH`, dates — 2026.
 
 ## 1.1.0 — December 20, 2026
 
-Fixes and improvements after an internal audit.
+Fixes and improvements after an independent code audit — a major pass over reliability, security, PNG pipeline, models, import/export and tooling.
 
 - **Panel startup**: the endless 1.5 s redraw loop is gone; window-size tracking now stops once the panel is shown and its size is stable. A finite series of catch-up redraws (60/400/1200 ms) and show/focus reaction remain.
 - **Gateway requests**: `fetch` with a 20 s timeout — a hung gateway no longer blocks the chat forever.
