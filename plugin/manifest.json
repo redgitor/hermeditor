@@ -1,0 +1,27 @@
+{
+  "manifestVersion": 5,
+  "id": "com.hermeditor.ai-action-panel",
+  "name": "hermeditor",
+  "version": "1.1.0",
+  "author": { "name": "redgitor", "website": "https://github.com/redgitor" },
+  "main": "index.html",
+  "host": { "app": "premierepro", "minVersion": "25.6.0" },
+  "entrypoints": [
+    {
+      "type": "panel",
+      "id": "aiActionPanel",
+      "label": { "default": "hermeditor" },
+      "minimumSize": { "width": 320, "height": 240 },
+      "preferredDockedSize": { "width": 380, "height": 560 },
+      "preferredFloatingSize": { "width": 420, "height": 600 }
+    }
+  ],
+  "icons": [
+    { "width": 24, "height": 24, "path": "assets/icon.png", "scale": [1, 2], "theme": ["all"] }
+  ],
+  "requiredPermissions": {
+      "network": { "domains": "all" },
+      "localFileSystem": "request",
+      "clipboard": "readAndWrite"
+    }
+}

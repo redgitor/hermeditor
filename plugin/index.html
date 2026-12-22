@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="p-head">
+    <img class="p-logo" src="assets/logo-header.png" alt="">
+    <span class="p-ver" id="verLabel">v0.9.7</span>
+    <div class="icon-btn" id="privBtn" title="Режим конфиденциальности (маски XXX)"><img class="ui-ico" src="assets/icons/eye.png" alt=""></div>
+    <div class="icon-btn" id="setBtn" title="Настройки и кнопки"><img class="ui-ico" src="assets/icons/gear.png" alt=""></div>
+  </div>
+
+  <div class="diag">
+    <span class="dot" id="gwDot"></span>
+    <span class="txt" id="gwStatus">gateway: не проверен</span>
+    <div class="pill" id="testBtn" title="Проверить связь с Hermes API">TEST</div>
+    <div class="pill" id="sseBtn" title="Проверить SSE-поток журнала">SSE</div>
+  </div>
+
+  <div class="view" id="btnsView">
+    <div class="segs" id="segs"></div>
+    <div class="searchrow">
+      <textarea class="inp" id="q" rows="2" placeholder="Поиск команды…"></textarea>
+      <div class="icon-btn on" id="viewList" title="Вид: список"><img src="assets/icons/list.png" alt=""></div>
+      <div class="icon-btn" id="viewGrid" title="Вид: квадратные плитки"><img src="assets/icons/grid.png" alt=""></div>
+    </div>
+    <div class="scroll" id="content"></div>
+    <div id="chatPane">
+      <div class="chat-grip" id="chatGrip" title="Потяни мышкой — изменить высоту чата"></div>
+      <div class="chat-head" id="chatHead">
+        <div class="model-wrap"><div id="modelSel" class="model-sel" title="Модель сессии"><span id="modelSelTxt">Модель по умолчанию</span><img class="ms-chev" src="assets/icons/chev.png" alt=""></div></div>
+        <div class="pill" id="resetBtn" title="Сбросить сессию (начать новую)"><img class="ui-ico" src="assets/icons/refresh.png" alt=""></div>
+      </div>
+      <div id="msgs"></div>
+      <div class="resize-grip chat-resize" id="chatResize" title="Потяни — изменить высоту поля ввода"></div>
+      <div class="chat-input">
+        <textarea class="inp" id="chatQ" rows="2" placeholder="Написать задачу Hermes…"></textarea>
+        <div class="send-btn" id="sendBtn" title="Отправить"><img src="assets/icons/play-w.png" alt=""></div>
+        <div class="send-btn stop" id="stopBtn" title="Остановить выполнение" hidden><img src="assets/icons/stop-w.png" alt=""></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="view" id="setView" hidden>
+    <div class="scroll">
+      <div class="set-head"><img class="set-logo" src="assets/logo.png" alt=""><span>Настройки</span></div>
+      <div class="set-row"><label>Приватный режим</label><div class="icon-btn" id="privBtn2"><img class="ui-ico" src="assets/icons/eye.png" alt=""><span id="privBtn2Txt">выкл</span></div></div>
+      <div class="set-row"><label>Язык</label><select id="langSel" title="Язык интерфейса"><option value="en">English</option><option value="ru">Русский</option></select></div>
+      <div class="set-row"><label>Размер иконок</label><select id="isizeSel" title="Размер иконок кнопок и папок (px при 100%)">
+        <option value="16">16 px</option>
+        <option value="20">20 px</option>
+        <option value="24">24 px</option>
+        <option value="28">28 px</option>
+        <option value="32">32 px</option>
+        <option value="40">40 px</option>
+        <option value="48">48 px</option>
+        <option value="56">56 px</option>
+        <option value="64">64 px</option>
+      </select></div>
+      <div class="set-row"><label>Масштаб текста</label><select id="tscaleSel" title="Размер текста интерфейса">
+        <option value="1">100%</option>
+        <option value="1.1">110%</option>
+        <option value="1.2">120%</option>
+        <option value="1.3">130%</option>
+        <option value="1.4">140%</option>
+        <option value="1.5">150%</option>
+      </select></div>
+      <div class="set-row"><label>Gateway</label><textarea class="inp" id="gwUrl" rows="2">http://127.0.0.1:1862</textarea></div>
+      <div class="set-row"><label>API-ключ</label><div class="pill" id="apiKeyEye" title="Показать / скрыть ключ">показать</div></div>
+      <div class="set-row"><textarea class="inp secret" id="apiKey" rows="4" placeholder="API_SERVER_KEY из .env"></textarea></div>
+      <div class="set-row row-top stack"><label>Модели (список)</label><textarea id="modelsList" placeholder="по одной на строку: provider::model (напр. nous::deepseek/deepseek-v4.1-flash-1214) или просто id; пусто = все из gateway"></textarea></div>
+      <div class="set-row"><label>Набор кнопок</label>
+        <div class="pill" id="expBtn" title="Сохранить кнопки, вкладки и папки в файл hermeditor-buttons.json (без API-ключа)">↓ Экспорт</div>
+        <div class="pill" id="impBtn" title="Загрузить кнопки, вкладки и папки из hermeditor-buttons.json">↑ Импорт</div>
+      </div>
+      <div class="set-sec">Выключенные кнопки</div>
+      <div id="setList"></div>
+      <div class="set-foot">
+        <div>hermeditor · by redgitor</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="logpane" id="logPane">
+    <div class="log-head"><span>Журнал прогона</span><div class="icon-btn" id="logToggle"><img src="assets/icons/chev.png" alt=""></div></div>
+    <div id="logLines"></div>
+  </div>
+
+  <div class="modal" id="modal" hidden>
+    <div class="modal-box">
+      <div class="modal-title" id="mTitle"></div>
+      <textarea class="inp" id="mInput" rows="2"></textarea>
+      <div class="modal-text" id="mText" hidden></div>
+      <div class="editor-actions">
+        <div class="cancel" id="mCancel">Отмена</div>
+        <div class="save" id="mOk">ОК</div>
+      </div>
+    </div>
+  </div>
+
+
+  <div class="modal" id="editorModal" hidden>
+    <div class="modal-box editor-box">
+      <div class="modal-title" id="edTitle">Кнопка</div>
+      <div class="set-row"><label>Имя</label><textarea class="inp" id="eName" rows="2"></textarea></div>
+      <div class="set-row row-top stack"><label>Задача</label><textarea id="ePrompt"></textarea></div>
+      <div class="resize-grip" id="ePromptGrip" title="Потяни мышкой — изменить высоту поля «Задача»"></div>
+      <div class="set-row"><label>Иконка</label><span class="ico-prev" id="eIconPrev">▶</span></div>
+      <div class="set-row"><label>Своя PNG</label>
+        <div class="pill" id="ePickImg" title="Выбрать картинку PNG для этой кнопки (квадратную)">…выбрать…</div>
+        <div class="pill" id="eClearImg" title="Вернуться к встроенной иконке">Сбросить</div>
+      </div>
+      <div class="hint-line">PNG, квадрат · лучше 64×64 или 128×128 px (можно больше — впишется без искажений)</div>
+      <div class="icon-pick" id="iconPick"></div>
+      <div class="set-row"><label>Вкладка</label><select id="eFolder"></select></div>
+      <div class="set-row"><label>Вкл</label><div class="icon-btn on" id="eEnabled">✓ вкл</div></div>
+      <div class="set-row"><label>Фон</label><span class="bg-prev" id="eBgPrev" title="Как будет выглядеть кнопка"></span><span class="bg-prev-txt" id="eBgTxt">стандартный</span></div>
+      <div class="bg-pal" id="eBgPal"></div>
+      <div class="set-row"><label>Свой HEX</label><textarea class="inp" id="eBg" rows="2" placeholder="#2b4a6b (пусто — стандартный)"></textarea></div>
+      <div class="editor-actions">
+        <div class="cancel" id="eCancel">Отмена</div>
+        <div class="save" id="eSave">Сохранить</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="p-foot">
+    <span class="dot" id="footDot"></span>
+    <span class="status" id="status">Готов</span>
+  </div>
+
+<script src="strings.js"></script>
+<script src="png.js"></script>
+<script src="index.js"></script>
+</body>
+</html>

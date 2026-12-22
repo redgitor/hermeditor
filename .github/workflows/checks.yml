@@ -1,0 +1,28 @@
+name: checks
+
+# Автопроверки при каждом push и в pull request:
+#  - тесты PNG-кодека (node tests/png.test.cjs)
+#  - линтер: синтаксис, запрещённые конструкции, порядок скриптов,
+#    сверка версий в manifest/index.js/README/CHANGELOG, полнота переводов
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: PNG codec tests
+        run: node tests/png.test.cjs
+
+      - name: Lint (syntax, forbidden patterns, scripts order, versions, i18n)
+        run: python3 tools/lint.py
