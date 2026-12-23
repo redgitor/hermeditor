@@ -1004,10 +1004,28 @@ function promptToChat(c) {
   setStatus(T('промпт в поле чата — отредактируй и отправь'));
   logLine(T('→ промпт кнопки «') + cmdName(c) + T('» перенесён в поле чата') + ' (' + String((q.value || '').length) + T(' симв.)'), 'dim');
 }
+function addPromptToChat(c) {
+  /* дописать промпт кнопки в поле чата (а не заменить): с новой строки после уже набранного.
+     Выделение после фокуса снимаем — курсор в конец, чтобы дальнейший ввод не затёр текст. */
+  const old = $('chatQ');
+  if (!old) return;
+  const cur = String(old.value || '').replace(/\s+$/, '');
+  const add = String(c.prompt || '');
+  const t = cur ? (cur + '\n' + add) : add;
+  const q = rebuildChatQ(t);
+  try { q.focus(); } catch (e) { /* ignore */ }
+  const put = () => { try { q.setSelectionRange(t.length, t.length); } catch (e) { /* ignore */ } };
+  put();
+  setTimeout(put, 60);
+  setTimeout(put, 250);
+  setStatus(T('промпт добавлен в поле чата'));
+  logLine(T('→ промпт кнопки «') + cmdName(c) + T('» добавлен в поле чата') + ' (' + String(add.length) + T(' симв.)'), 'dim');
+}
 function openCommandMenu(c, x, y) {
   showMenu(x, y, [
     { label: T('▶ Запустить'), fn: () => runTask(c) },
     { label: T('Отправить в чат'), fn: () => promptToChat(c) },
+    { label: T('Добавить в чат'), fn: () => addPromptToChat(c) },
     '-',
     { label: T('✎ Редактировать…'), fn: () => openEditor(c.id) },
     { label: T('➜ Переместить в…'), fn: () => moveCommandMenu(c, x, y) },

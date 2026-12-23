@@ -244,7 +244,10 @@ var HERMEDITOR_STRINGS = {
 "Отправить в чат": "Send to chat",
 "промпт в поле чата — отредактируй и отправь": "prompt is in the chat field — edit and send",
 "→ промпт кнопки «": "→ button prompt moved to chat field: “",
-"» перенесён в поле чата": "”"
+"» перенесён в поле чата": "”",
+"Добавить в чат": "Add to chat",
+"промпт добавлен в поле чата": "prompt added to the chat field",
+"» добавлен в поле чата": "” added to the chat field"
 }
 };
 var I18N_LANG = 'en';
