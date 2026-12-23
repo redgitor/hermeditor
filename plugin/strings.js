@@ -240,7 +240,11 @@ var HERMEDITOR_STRINGS = {
   "), отправлю после ответа": "), will send after the answer",
   "дополнение отправлено": "follow-up sent",
   "дополнение в очереди": "follow-up queued",
-  "→ дополнение в очереди — уйдёт следующим сообщением": "→ follow-up queued — it will be sent as the next message"
+  "→ дополнение в очереди — уйдёт следующим сообщением": "→ follow-up queued — it will be sent as the next message",
+"Отправить в чат": "Send to chat",
+"промпт в поле чата — отредактируй и отправь": "prompt is in the chat field — edit and send",
+"→ промпт кнопки «": "→ button prompt moved to chat field: “",
+"» перенесён в поле чата": "”"
 }
 };
 var I18N_LANG = 'en';

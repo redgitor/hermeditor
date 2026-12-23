@@ -561,7 +561,7 @@ async function flushSteers() {
   }
 }
 async function sendFollowUp(v) {
-  $('chatQ').value = '';
+  setChatText('');
   chatMsgs.push({ t: 'user', x: v });
   historySig = '';
   renderMsgs();
@@ -670,7 +670,7 @@ async function sendChat() {
   const v = fieldVal($('chatQ'));
   if (!v) return;
   if (busy) { sendFollowUp(v); return; }
-  $('chatQ').value = '';
+  setChatText('');
   await runChatMessage(v, false);
 }
 
@@ -962,9 +962,52 @@ function moveCommandMenu(c, x, y) {
   });
   showMenu(x, y, items);
 }
+/* UXP рисует textarea нативным редактором поверх DOM и не обновляет его после q.value = ...
+   (значение в DOM есть — журнал показывает длину, — а на экране пусто; один раз может
+   сработать, если нативный редактор пересоздался). Поэтому для «Отправить в чат» поле
+   пересоздаётся: новый <textarea> с тем же id/классом, значением и обработчиком Enter. */
+function onChatQKey(e) { if (e.key === 'Enter') { e.preventDefault(); sendChat(); } }
+function rebuildChatQ(text) {
+  const old = $('chatQ');
+  if (!old || !old.parentNode) return old;
+  const q = document.createElement('textarea');
+  q.className = old.className || 'inp';
+  q.id = 'chatQ';
+  q.setAttribute('rows', old.getAttribute('rows') || '2');
+  const ph = old.getAttribute('placeholder');
+  if (ph) q.setAttribute('placeholder', ph);
+  if (old.__i18nOrig_placeholder) q.__i18nOrig_placeholder = old.__i18nOrig_placeholder;
+  if (old.style && old.style.height) q.style.height = old.style.height;
+  old.parentNode.replaceChild(q, old);
+  q.value = String(text || '');
+  q.addEventListener('keydown', onChatQKey);
+  return q;
+}
+/* тихая очистка поля после отправки (значение в DOM — пустое) */
+function setChatText(text) {
+  const q = $('chatQ');
+  if (!q) return false;
+  const t = String(text || '');
+  try { q.value = t; } catch (e) { /* ignore */ }
+  if (String(q.value || '') !== t) {
+    try { q.textContent = t; } catch (e2) { /* ignore */ }
+  }
+  return String(q.value || '') === t;
+}
+function promptToChat(c) {
+  /* промпт кнопки — в поле ввода чата: можно поправить текст и только потом отправить */
+  if (!$('chatQ')) return;
+  const t = String(c.prompt || '');
+  const q = rebuildChatQ(t);
+  try { q.focus(); } catch (e) { /* ignore */ }
+  try { q.setSelectionRange(t.length, t.length); } catch (e) { /* ignore */ }
+  setStatus(T('промпт в поле чата — отредактируй и отправь'));
+  logLine(T('→ промпт кнопки «') + cmdName(c) + T('» перенесён в поле чата') + ' (' + String((q.value || '').length) + T(' симв.)'), 'dim');
+}
 function openCommandMenu(c, x, y) {
   showMenu(x, y, [
     { label: T('▶ Запустить'), fn: () => runTask(c) },
+    { label: T('Отправить в чат'), fn: () => promptToChat(c) },
     '-',
     { label: T('✎ Редактировать…'), fn: () => openEditor(c.id) },
     { label: T('➜ Переместить в…'), fn: () => moveCommandMenu(c, x, y) },
@@ -1653,7 +1696,7 @@ $('q').addEventListener('input', renderContent);
 $('sendBtn').onclick = () => { sendChat(); };
 $('stopBtn').onclick = () => { stopActiveRun(); };
 $('q').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); });
-$('chatQ').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); sendChat(); } });
+$('chatQ').addEventListener('keydown', onChatQKey);
 bindContext($('msgs'), () => [
   { label: T('Копировать весь чат'), fn: () => copyText(chatMsgs.map((x) => x.x).join('\n\n')) },
 ], true);
