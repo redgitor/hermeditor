@@ -213,6 +213,7 @@ let folders = [];
 let folderId = '';
 let chatMsgs = [];
 let busy = false;
+const followQueue = []; /* сообщения из чата, отправленные во время прогона, но не принятые как steer */
 let dragging = false;
 let dragStartY = 0;
 let dragStartH = 0;
@@ -421,6 +422,7 @@ async function plainRun(sessionId, message, h) {
   const runId = j.run_id || '';
   if (!runId) throw new Error(T('gateway не вернул run_id: ') + JSON.stringify(j).slice(0, 120));
   activeRunId = runId;
+  flushSteers();
   $('stopBtn').hidden = false;
   logLine(T('● прогон ') + runId, 'dim');
   try {
@@ -531,11 +533,60 @@ async function runTask(cmd) {
     busy = false;
     historySig = '';
     renderMsgs();
-    pollHistory();
+    if (!kickFollowQueue()) pollHistory();
   }
 }
 
 /* ---------- chat ---------- */
+/* дополнение запроса, пока идёт прогон: POST /v1/runs/{id}/steer — текст уходит агенту,
+   как будто его написали посреди работы (свой user-бабл в сессии), без остановки прогона */
+async function postSteer(rid, text) {
+  const res = await api('/v1/runs/' + rid + '/steer', { method: 'POST', body: JSON.stringify({ input: text }) });
+  const j = await res.json();
+  if (!(j && j.accepted)) throw new Error(T('не принято прогоном'));
+  return true;
+}
+async function flushSteers() {
+  /* набрали текст, пока прогон ещё запускался (run_id не пришёл) — отправляем, как только он появился */
+  if (!activeRunId || !followQueue.length) return;
+  const batch = followQueue.splice(0);
+  for (let i = 0; i < batch.length; i++) {
+    try {
+      await postSteer(activeRunId, batch[i]);
+      logLine(T('→ дополнение принято текущим прогоном'), 'dim');
+    } catch (e) {
+      followQueue.push(batch[i]);
+      logLine(T('дополнение не принято (') + e.message + T('), отправлю после ответа'), 'dim');
+    }
+  }
+}
+async function sendFollowUp(v) {
+  $('chatQ').value = '';
+  chatMsgs.push({ t: 'user', x: v });
+  historySig = '';
+  renderMsgs();
+  const rid = activeRunId;
+  if (rid) {
+    try {
+      await postSteer(rid, v);
+      logLine(T('→ дополнение принято текущим прогоном'), 'dim');
+      setStatus(T('дополнение отправлено'));
+      return;
+    } catch (e) {
+      logLine(T('дополнение не принято (') + e.message + T('), отправлю после ответа'), 'dim');
+    }
+  }
+  followQueue.push(v);
+  setStatus(T('дополнение в очереди'));
+  logLine(T('→ дополнение в очереди — уйдёт следующим сообщением'), 'dim');
+}
+function kickFollowQueue() {
+  /* прогон закончился, а в очереди есть дополнения — сразу отправляем следующее */
+  if (busy || !followQueue.length) return false;
+  const next = followQueue.shift();
+  runChatMessage(next, true);
+  return true;
+}
 function renderMsgs() {
   const el = $('msgs');
   el.innerHTML = '';
@@ -617,10 +668,15 @@ function msgText(m) {
 }
 async function sendChat() {
   const v = fieldVal($('chatQ'));
-  if (!v || busy) return;
-  busy = true;
+  if (!v) return;
+  if (busy) { sendFollowUp(v); return; }
   $('chatQ').value = '';
-  chatMsgs.push({ t: 'user', x: v });
+  await runChatMessage(v, false);
+}
+
+async function runChatMessage(v, alreadyShown) {
+  busy = true;
+  if (!alreadyShown) chatMsgs.push({ t: 'user', x: v });
   const agentMsg = { t: 'agent', x: '…' };
   chatMsgs.push(agentMsg);
   historySig = '';
@@ -653,7 +709,7 @@ async function sendChat() {
     busy = false;
     historySig = '';
     renderMsgs();
-    pollHistory();
+    if (!kickFollowQueue()) pollHistory();
   }
 }
 

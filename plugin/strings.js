@@ -233,7 +233,14 @@ var HERMEDITOR_STRINGS = {
 "🗑 папка удалена: «": "🗑 folder deleted: “",
 "Язык": "Language",
 "Русский": "Русский",
-"Язык интерфейса": "Interface language"
+"Язык интерфейса": "Interface language",
+  "не принято прогоном": "not accepted by the run",
+  "→ дополнение принято текущим прогоном": "→ follow-up accepted by the running task",
+  "дополнение не принято (": "follow-up not accepted (",
+  "), отправлю после ответа": "), will send after the answer",
+  "дополнение отправлено": "follow-up sent",
+  "дополнение в очереди": "follow-up queued",
+  "→ дополнение в очереди — уйдёт следующим сообщением": "→ follow-up queued — it will be sent as the next message"
 }
 };
 var I18N_LANG = 'en';
