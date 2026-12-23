@@ -11,6 +11,10 @@ itself through the `premiere-pro` MCP. No internet needed, everything runs on yo
 Version in this bundle — **1.2.0** (shown in the top-left corner of the panel).
 What's new — in [`CHANGELOG.md`](CHANGELOG.md).
 
+![hermeditor panel: buttons, the Send to chat menu and a chat with Hermes](docs/screenshot.png)
+
+*Buttons and the "Send to chat" menu — and the chat with Hermes in the same window.*
+
 ---
 
 ## Requirements
