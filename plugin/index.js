@@ -6,7 +6,7 @@
 'use strict';
 
 const $ = (id) => document.getElementById(id);
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 
 /* ---------- storage ---------- */
 const STORE_FILE = 'store.json';

@@ -5,6 +5,13 @@ English | [Русский](CHANGELOG.ru.md)
 All notable changes of the panel. Versions are in order, newest first.
 Version format: `MAJOR.MINOR.PATCH`, dates — 2026.
 
+## 1.2.0 — December 23, 2026
+
+- **Follow-up while a request is running**: the chat field stays active while Hermes works — type an addition and send it without waiting. The text goes into the running task (an out-of-band user message for the agent, delivered after its current step without stopping the work); several follow-ups in a row are fine. If the run is already finishing and does not accept it, the message is queued and sent automatically as the next message after the answer.
+- **"Send to chat"** in the button right-click menu: puts the button's prompt into the chat field and selects it — edit the text and send.
+- **"Add to chat"** in the button right-click menu: appends the button's prompt to the text already in the field, on a new line (the selection is collapsed to the end). Lets you assemble one request from several buttons.
+- In the chat, follow-ups are shown as plain user messages — Hermes' service wrapper around steer texts is stripped from history.
+
 ## 1.1.0 — December 20, 2026
 
 Fixes and improvements after an independent code audit — a major pass over reliability, security, PNG pipeline, models, import/export and tooling.

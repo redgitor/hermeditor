@@ -8,7 +8,7 @@ A local UXP panel for Premiere Pro: task buttons and a chat send your request to
 **Hermes** agent (via its gateway) and Hermes does the work — including driving Premiere
 itself through the `premiere-pro` MCP. No internet needed, everything runs on your machine.
 
-Version in this bundle — **1.1.0** (shown in the top-left corner of the panel).
+Version in this bundle — **1.2.0** (shown in the top-left corner of the panel).
 What's new — in [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
@@ -28,14 +28,14 @@ What's new — in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Installation (first time)
 
-The bundle (`hermeditor-1.1.0.7z`) contains:
+The bundle (`hermeditor-1.2.0.7z`) contains:
 
 | File | What it is |
 |---|---|
 | `install.cmd`, `install.ps1` | installer — double-click `install.cmd` |
 | `manifest.json`, `index.html`, `styles.css`, `strings.js`, `png.js`, `index.js` | the plugin itself — 6 files |
 | `assets\` | logo and UI PNG icons |
-| `hermeditor-1.1.0.ccx` | the same plugin as a single package for ZXP/UXP installers |
+| `hermeditor-1.2.0.ccx` | the same plugin as a single package for ZXP/UXP installers |
 | `README.md`, `README.ru.md`, `CHANGELOG.md`, `CHANGELOG.ru.md`, `LICENSE` | this guide (EN/RU), changelog (EN/RU) and the GPL-3.0 license text |
 
 ### Option 1 — installer (recommended)
@@ -57,7 +57,7 @@ The bundle (`hermeditor-1.1.0.7z`) contains:
 1. Close Premiere Pro.
 2. Create the folder:
    ```
-   C:\Program Files\Common Files\Adobe\UXP\Plugins\External\com.redgitor.hermeditor_1.1.0
+   C:\Program Files\Common Files\Adobe\UXP\Plugins\External\com.redgitor.hermeditor_1.2.0
    ```
    (writing to `Program Files` needs administrator confirmation).
 3. Copy `manifest.json`, `index.html`, `styles.css`, `strings.js`, `png.js`, `index.js` and the `assets` folder there.
@@ -70,7 +70,7 @@ The bundle (`hermeditor-1.1.0.7z`) contains:
 ### Option 3 — via .ccx package
 
 1. Close Premiere Pro.
-2. Open `hermeditor-1.1.0.ccx` with a UXP package installer (e.g. ZXP/UXP Installer
+2. Open `hermeditor-1.2.0.ccx` with a UXP package installer (e.g. ZXP/UXP Installer
    by AEScripts).
 3. Start Premiere Pro and open the panel: **Window → Extensions → hermeditor**.
 
@@ -131,7 +131,9 @@ button list → "＋ New button…"** (same menu: "New folder…", export/import
   folder and back. **Right-click a folder**: open, rename, change icon, delete (buttons stay
   in the tab).
 - **Button** — click runs the task: a Hermes session is created, the answer appears in the chat.
-  **Right-click a button**: run, edit, move to a folder or another tab, delete.
+  **Right-click a button**: run, **Send to chat** (puts the prompt into the chat field, selected —
+  edit it and send), **Add to chat** (appends the prompt on a new line to what is already in the
+  field — assemble one request from several buttons), edit, move to a folder or another tab, delete.
   In the button editor: name, task text (the field can be dragged by the corner), icon from
   the built-in PNG set or a **custom PNG** (square), background colour (8 swatches or own HEX),
   enabled/disabled.
@@ -139,6 +141,11 @@ button list → "＋ New button…"** (same menu: "New folder…", export/import
   **■** stops a running request; **↻** starts a new session; the chat height can be dragged
   with the handle bar above the chat. The chat pulls new messages by itself if desktop Hermes
   writes to the same session.
+- **Follow-up while a request is running**: the field stays active while Hermes works — type an
+  addition and send it without waiting. The text goes into the current run as an out-of-band user
+  message (the agent gets it after its current step, without stopping the task); several
+  follow-ups in a row are fine. If the run is already finishing, the message is queued and sent
+  as the next one after the answer.
 - **Search** — the field above the button list: searches names and task texts across all tabs.
 - **View** — buttons right of the search: list or square tiles.
 - **Run log** — at the bottom: what is happening (send, run, errors); collapsible.
