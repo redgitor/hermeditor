@@ -603,14 +603,22 @@ function renderMsgs() {
   el.scrollTop = 1e9;
 }
 let historySig = '';
+/* Hermes сохраняет steer-текст (дополнение во время прогона) в историю сессии как
+   [OUT-OF-BAND USER MESSAGE — …] текст [/OUT-OF-BAND USER MESSAGE]. Это служебная метка
+   для модели, в чате панели показываем только сам текст. */
+function stripOob(s) {
+  return String(s || '')
+    .replace(/^\s*\[OUT-OF-BAND USER MESSAGE[^\]]*\]\s*\r?\n?/, '')
+    .replace(/\r?\n?\s*\[\/OUT-OF-BAND USER MESSAGE\]\s*$/, '');
+}
 function historyItems(list) {
   return list
     .filter((m) => {
       const role = String(m.role || '');
-      return (role === 'user' || role === 'assistant') && msgText(m).trim() !== '' && !m.tool_calls;
+      return (role === 'user' || role === 'assistant') && stripOob(msgText(m)).trim() !== '' && !m.tool_calls;
     })
     .slice(-60)
-    .map((m) => ({ t: m.role === 'user' ? 'user' : 'agent', x: msgText(m) }));
+    .map((m) => ({ t: m.role === 'user' ? 'user' : 'agent', x: stripOob(msgText(m)) }));
 }
 async function loadChatHistory() {
   if (!chatSessionId) { chatMsgs = []; historySig = ''; renderMsgs(); return; }
