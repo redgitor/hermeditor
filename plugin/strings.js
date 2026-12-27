@@ -247,7 +247,20 @@ var HERMEDITOR_STRINGS = {
 "» перенесён в поле чата": "”",
 "Добавить в чат": "Add to chat",
 "промпт добавлен в поле чата": "prompt added to the chat field",
-"» добавлен в поле чата": "” added to the chat field"
+"» добавлен в поле чата": "” added to the chat field",
+"Отправить в проект": "Send to project",
+"ПКМ — отправить в проект; перетаскивание — в Premiere 27+": "Right-click: send to project; drag-and-drop requires Premiere 27+",
+"Premiere API недоступен": "Premiere API is not available",
+"✗ Premiere API недоступен": "✗ Premiere API is not available",
+"нет активного проекта": "no active project",
+"✗ нет активного проекта": "✗ no active project",
+"не удалось импортировать изображение": "failed to import the image",
+"✗ не удалось импортировать ": "✗ failed to import ",
+"изображение отправлено в проект: ": "image sent to the project: ",
+"→ изображение в проект: ": "→ image to project: ",
+"✗ dragstart: нет dataTransfer": "✗ dragstart: no dataTransfer",
+"→ dragstart: ": "→ dragstart: ",
+"→ dragend: dropEffect=": "→ dragend: dropEffect="
 }
 };
 var I18N_LANG = 'en';

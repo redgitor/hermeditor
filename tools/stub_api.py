@@ -1,5 +1,5 @@
 # Stub of Hermes api_server for client-logic tests (no real gateway, no keys).
-import json, time, threading
+import json, os, time, threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 STATE = {"msgs": [], "runs": {}, "seq": 0}
@@ -127,4 +127,5 @@ class H(BaseHTTPRequestHandler):
             self._send(404, {"error": {"message": "nope"}})
 
 if __name__ == "__main__":
-    ThreadingHTTPServer(("127.0.0.1", 1863), H).serve_forever()
+    port = int(os.environ.get("STUB_PORT", "1863"))
+    ThreadingHTTPServer(("127.0.0.1", port), H).serve_forever()

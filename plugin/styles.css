@@ -111,7 +111,7 @@ body {
 .msg.user { align-self: flex-end; background: #2f4a6b; color: #eaf2fb; }
 .msg.agent { align-self: flex-start; background: #2d2d2d; border: 1px solid #3a3a3a; }
 .msg.sys { align-self: center; color: #8a8a8a; font-size: calc(10.5px * var(--ts)); background: none; padding: 2px; }
-.msg-img { display: block; margin-top: 4px; }
+.msg-img { display: block; margin-top: 4px; cursor: grab; user-select: none; -webkit-user-select: none; }
 .msg-img img { display: block; border-radius: 4px; }
 
 

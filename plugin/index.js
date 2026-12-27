@@ -722,6 +722,53 @@ function chatImgLoad(path) {
     finish(val);
   });
 }
+/* content_type/uri для drag-and-drop в Premiere (формат AdobeDocs uxp-premiere-pro-samples, dragAndDrop.ts) */
+function chatImgContentType(name) {
+  const e = chatImgExt(name || '');
+  return ({ png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp', tif: 'image/tiff', tiff: 'image/tiff' })[e] || 'image/png';
+}
+function chatImgFileUri(p) {
+  let s = String(p || '').replace(/\\/g, '/');
+  if (/^[A-Za-z]:\//.test(s)) s = '/' + s;
+  return 'file://' + encodeURI(s);
+}
+function chatImgDragPayload(path, name) {
+  const nm = name || chatImgName(path);
+  return JSON.stringify({ version: '1.0.0', items: [{ name: nm, content_type: chatImgContentType(nm), uri: chatImgFileUri(path) }] });
+}
+function premiereApi() {
+  try { if (typeof window !== 'undefined' && window && window.__testPpro) return window.__testPpro; } catch (e) { /* ignore */ }
+  try { return require('premierepro'); } catch (e) { return null; }
+}
+async function sendImageToProject(path, name) {
+  name = name || chatImgName(path);
+  try {
+    const ppro = premiereApi();
+    if (!ppro || !ppro.Project || typeof ppro.Project.getActiveProject !== 'function') {
+      setStatus(T('Premiere API недоступен'));
+      logLine(T('✗ Premiere API недоступен'), 'dim');
+      return;
+    }
+    const project = await ppro.Project.getActiveProject();
+    if (!project || typeof project.importFiles !== 'function') {
+      setStatus(T('нет активного проекта'));
+      logLine(T('✗ нет активного проекта'), 'dim');
+      return;
+    }
+    const ok = await project.importFiles([path], true, null, false);
+    if (ok === false) {
+      setStatus(T('не удалось импортировать изображение'));
+      logLine(T('✗ не удалось импортировать ') + name, 'dim');
+      return;
+    }
+    setStatus(T('изображение отправлено в проект: ') + name);
+    logLine(T('→ изображение в проект: ') + name, 'ok');
+  } catch (e) {
+    const m = (e && e.message) ? e.message : String(e);
+    setStatus(T('ошибка: ') + m);
+    logLine('✗ ' + m, 'dim');
+  }
+}
 function chatImgEl(dataUrl, w, h, path, name) {
   const wrap = document.createElement('div');
   wrap.className = 'msg-img';
@@ -746,6 +793,42 @@ function chatImgEl(dataUrl, w, h, path, name) {
     });
   }
   wrap.appendChild(im);
+  if (path) {
+    wrap.title = T('ПКМ — отправить в проект; перетаскивание — в Premiere 27+');
+    wrap.setAttribute('draggable', 'true');
+    im.setAttribute('draggable', 'true');
+    try { wrap.draggable = true; im.draggable = true; } catch (eD) { /* ignore */ }
+    const nm0 = name || chatImgName(path);
+    const onDragStart = (e) => {
+      if (e && e.__hmDragSeen) return;
+      try { if (e) e.__hmDragSeen = true; } catch (eS) { /* ignore */ }
+      try {
+        const dt = e && e.dataTransfer;
+        if (!dt) { logLine(T('✗ dragstart: нет dataTransfer'), 'dim'); return; }
+        const payload = chatImgDragPayload(path, nm0);
+        dt.setData('text/plain', payload);
+        try { dt.effectAllowed = 'copyMove'; dt.dropEffect = 'copy'; } catch (e1) { /* ignore */ }
+        logLine(T('→ dragstart: ') + nm0 + ' (' + payload.length + ')', 'dim');
+      } catch (err) {
+        logLine('✗ dragstart: ' + ((err && err.message) || String(err)), 'dim');
+      }
+    };
+    const onDragEnd = (e) => {
+      if (e && e.__hmDragEndSeen) return;
+      try { if (e) e.__hmDragEndSeen = true; } catch (eS) { /* ignore */ }
+      try {
+        const de = (e && e.dataTransfer && e.dataTransfer.dropEffect) || '?';
+        logLine(T('→ dragend: dropEffect=') + String(de), 'dim');
+      } catch (e2) { /* ignore */ }
+    };
+    wrap.addEventListener('dragstart', onDragStart);
+    im.addEventListener('dragstart', onDragStart);
+    wrap.addEventListener('dragend', onDragEnd);
+    im.addEventListener('dragend', onDragEnd);
+    bindContext(wrap, () => [
+      { label: T('Отправить в проект'), fn: () => { sendImageToProject(path, name || chatImgName(path)); } },
+    ], true);
+  }
   return wrap;
 }
 function renderMsgs() {
