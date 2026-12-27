@@ -930,6 +930,13 @@ async function tlFindRootItem(project, path) {
 }
 /* ---------- «Вставить на таймлайн»: overwrite-вставка картинки на свободную видеодорожку от плейхеда ---------- */
 function tlTickSeconds(t) { const x = t && Number(t.seconds); return Number.isFinite(x) ? x : null; }
+/* время как в Premiere: ЧЧ:ММ:СС (для позиции плейхеда и длительности в журнале/статусе) */
+function fmtTc(sec) {
+  let t = Math.max(0, Math.floor(Number(sec) || 0));
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), ss = t % 60;
+  const p = (n) => (n < 10 ? '0' : '') + n;
+  return p(h) + ':' + p(m) + ':' + p(ss);
+}
 /* длительность, которую займёт картинка на таймлайне: из проекта, но не меньше 5 c (дефолт Premiere) и не больше 120 c;
    именно на это окно [плейхед, плейхед+N] ищем дорожку без клипов */
 async function tlStillWindow(item) {
@@ -1060,11 +1067,11 @@ async function insertImageOnTimeline(path, name) {
     } catch (e) { back = null; }
     const trackName = 'V' + (idx + 1);
     if (back) {
-      setStatus(T('изображение вставлено на таймлайн: ') + trackName + ' (' + back.s.toFixed(2) + T(' с)'));
-      logLine(T('→ таймлайн: ') + trackName + ' @ ' + t0.toFixed(2) + T(' с, длина ') + Math.max(0, back.e - back.s).toFixed(2) + T(' с'), 'ok');
+      setStatus(T('изображение вставлено на таймлайн: ') + trackName + ' (' + fmtTc(back.s) + ')');
+      logLine(T('→ таймлайн: ') + trackName + ' @ ' + fmtTc(t0) + ', ' + T('длина ') + Math.max(0, back.e - back.s).toFixed(2) + T(' с'), 'ok');
     } else {
       setStatus(T('изображение вставлено на таймлайн: ') + trackName);
-      logLine(T('→ таймлайн: ') + trackName + ' @ ' + t0.toFixed(2) + T(' с (проверка по чтению не удалась)'), 'dim');
+      logLine(T('→ таймлайн: ') + trackName + ' @ ' + fmtTc(t0) + ' (' + T('проверка по чтению не удалась') + ')', 'dim');
     }
   } catch (e) {
     const m = (e && e.message) ? e.message : String(e);

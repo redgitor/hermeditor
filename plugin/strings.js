@@ -281,11 +281,11 @@ var HERMEDITOR_STRINGS = {
 "✗ нет свободной видеодорожки от плейхеда на ": "✗ no free video track from the playhead for ",
 "изображение вставлено на таймлайн: ": "image inserted on the timeline: ",
 "→ таймлайн: ": "→ timeline: ",
-" с, длина ": " s, length ",
-" с (проверка по чтению не удалась)": " s (readback check failed)",
 " с": " s",
 "Копировать журнал": "Copy log",
-"журнал пуст": "the log is empty"
+"журнал пуст": "the log is empty",
+"длина ": "length ",
+"проверка по чтению не удалась": "readback check failed"
 }
 };
 var I18N_LANG = 'en';
