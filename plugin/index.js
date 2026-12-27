@@ -775,19 +775,146 @@ async function sendImageToProject(path, name) {
       logLine(T('✗ нет активного проекта'), 'dim');
       return;
     }
-    const ok = await project.importFiles([path], true, null, false);
+    let pics = null;
+    try { pics = await tlEnsurePicsBin(project); } catch (eB) { pics = null; }
+    let ok = null;
+    if (pics) {
+      const had = await tlFindInBin(pics, path);
+      if (!had) {
+        try { ok = await project.importFiles([path], true, pics, false); } catch (eI) { ok = false; }
+      }
+    } else {
+      try { ok = await project.importFiles([path], true, null, false); } catch (eI) { ok = false; }
+    }
     if (ok === false) {
+      /* файл мог уже лежать в другой корзине проекта (например, из старых сборок) */
+      const rootHas = await tlFindRootItem(project, path);
+      if (rootHas) {
+        setStatus(T('изображение уже есть в проекте: ') + name);
+        logLine(T('→ изображение уже есть в проекте: ') + name, 'dim');
+        return;
+      }
       setStatus(T('не удалось импортировать изображение'));
       logLine(T('✗ не удалось импортировать ') + name, 'dim');
       return;
     }
-    setStatus(T('изображение отправлено в проект: ') + name);
-    logLine(T('→ изображение в проект: ') + name, 'ok');
+    setStatus(T('изображение в папке проекта ') + projBinName() + '/pics: ' + name);
+    logLine(T('→ картинка в папке проекта ') + projBinName() + '/pics: ' + name, 'ok');
   } catch (e) {
     const m = (e && e.message) ? e.message : String(e);
     setStatus(T('ошибка: ') + m);
     logLine('✗ ' + m, 'dim');
   }
+}
+/* ---------- корзина проекта для картинок из чата (папка из настроек, внутри pics) ---------- */
+/* имя корневой папки в проекте (настройка «Папка в проекте», по умолчанию hermeditor) */
+function normBinName(v) {
+  let s = String(v == null ? '' : v).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (s.length > 60) s = s.slice(0, 60).trim();
+  return s || 'hermeditor';
+}
+function projBinName() { return normBinName(pget('projBin', 'hermeditor')); }
+/* ищем папку по имени среди детей (без создания) */
+function tlAsFolder(node) {
+  try {
+    const ppro = premiereApi();
+    if (ppro && ppro.FolderItem && typeof ppro.FolderItem.cast === 'function') {
+      try { const c = ppro.FolderItem.cast(node); if (c) return c; } catch (e) { /* ignore */ }
+    }
+  } catch (e) { /* ignore */ }
+  return node;
+}
+async function tlFindBin(parent, name) {
+  try {
+    parent = tlAsFolder(parent);
+    if (!parent || typeof parent.getItems !== 'function') return null;
+    const kids = Array.from(await parent.getItems() || []);
+    for (let i = kids.length - 1; i >= 0; i--) {
+      const k = kids[i];
+      if (!k || String(k.name || '') !== name) continue;
+      const f = tlAsFolder(k);
+      if (f && typeof f.getItems === 'function' && typeof f.createBinAction === 'function') return f;
+    }
+  } catch (e) { /* ignore */ }
+  return null;
+}
+/* получаем папку по имени у parent, создаём если нет (createBinAction в транзакции + перечитываем детей) */
+async function tlEnsureBin(project, parent, name) {
+  let found = await tlFindBin(parent, name);
+  if (found) return found;
+  parent = tlAsFolder(parent);
+  if (!parent || typeof parent.createBinAction !== 'function') throw new Error(T('не удалось создать папку для картинок в проекте'));
+  let kids = [];
+  try { kids = Array.from(await parent.getItems() || []); } catch (e) { kids = []; }
+  const before = kids.slice();
+  let ok = false, err = null;
+  project.lockedAccess(() => {
+    try {
+      ok = project.executeTransaction((compound) => {
+        const act = parent.createBinAction(name, false);
+        if (!act || compound.addAction(act) === false) throw new Error('action rejected');
+      }, 'hermeditor: create bin ' + name);
+    } catch (e) { err = e; }
+  });
+  if (!ok) throw err || new Error(T('не удалось создать папку для картинок в проекте'));
+  try { kids = Array.from(await parent.getItems() || []); } catch (e) { kids = []; }
+  for (let i = kids.length - 1; i >= 0; i--) {
+    const k = kids[i];
+    if (before.indexOf(k) < 0 && k && String(k.name || '') === name) return tlAsFolder(k);
+  }
+  const again = await tlFindBin(parent, name);
+  if (again) return again;
+  throw new Error(T('не удалось создать папку для картинок в проекте'));
+}
+/* hermeditor/pics (создаёт при необходимости) */
+async function tlEnsurePicsBin(project) {
+  const root = await project.getRootItem();
+  if (!root) throw new Error('project root unavailable');
+  const hm = await tlEnsureBin(project, root, projBinName());
+  return await tlEnsureBin(project, hm, 'pics');
+}
+/* ProjectItem картинки внутри папки pics (там всего несколько картинок из чата): по пути медиафайла, иначе по имени */
+async function tlFindInBin(pics, path) {
+  const want = String(path || '').replace(/\\/g, '/').toLowerCase();
+  const wantName = chatImgName(path).toLowerCase();
+  let kids = [];
+  try { kids = Array.from(await pics.getItems() || []); } catch (e) { return null; }
+  let byName = null;
+  for (let i = kids.length - 1; i >= 0; i--) {
+    const node = kids[i];
+    if (!node) continue;
+    try {
+      if (typeof node.getMediaFilePath === 'function') {
+        const mp = String(await node.getMediaFilePath() || '').replace(/\\/g, '/').toLowerCase();
+        if (mp === want) return node;
+      }
+      if (byName === null && String(node.name || '').toLowerCase() === wantName) byName = node;
+    } catch (e) { /* ignore */ }
+  }
+  return byName;
+}
+/* ищем ProjectItem картинки среди ПРЯМЫХ детей корзины проекта (importFiles кладёт файл в корень):
+   без обхода всего дерева — на больших проектах это десятки-сотни вызовов, а тут обычно единицы */
+async function tlFindRootItem(project, path) {
+  const want = String(path || '').replace(/\\/g, '/').toLowerCase();
+  let root = null;
+  try { root = await project.getRootItem(); } catch (e) { return null; }
+  if (!root) return null;
+  let kids = [];
+  try { kids = Array.from(await root.getItems() || []); } catch (e) { return null; }
+  let found = null;
+  for (let off = 0; off < kids.length; off += 32) {
+    const chunk = kids.slice(off, off + 32);
+    const res = await Promise.all(chunk.map(async (node) => {
+      try {
+        if (!node || typeof node.getMediaFilePath !== 'function') return null;
+        const mp = String(await node.getMediaFilePath() || '').replace(/\\/g, '/').toLowerCase();
+        return mp === want ? node : null;
+      } catch (e) { return null; }
+    }));
+    for (let i = 0; i < res.length; i++) if (res[i]) found = res[i];
+  }
+  return found;
 }
 function chatImgEl(dataUrl, w, h, path, name) {
   const wrap = document.createElement('div');
@@ -2461,6 +2588,15 @@ async function initCore() {
   I18N_LANG = normLang(pget('lang', 'en'));
   try { localizeDom(document.body); } catch (e) { /* ignore */ }
   try { $('langSel').value = I18N_LANG; } catch (e) { /* ignore */ }
+  try {
+    const pb = $('projBin');
+    if (pb) {
+      pb.value = projBinName();
+      const onPB = () => { pset('projBin', normBinName(pb.value)); };
+      pb.addEventListener('input', onPB);
+      pb.addEventListener('change', onPB);
+    }
+  } catch (ePB) { /* ignore */ }
   commands = loadJSON('commands', []);
   tabs = loadJSON('tabs', null) || DEFAULT_TABS.slice();
   if (!Array.isArray(tabs) || !tabs.length) tabs = DEFAULT_TABS.slice();

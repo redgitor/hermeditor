@@ -262,7 +262,14 @@ var HERMEDITOR_STRINGS = {
 "→ dragstart: ": "→ dragstart: ",
 "→ dragend: dropEffect=": "→ dragend: dropEffect=",
 "в очереди…": "queued…",
-"ждёт подтверждения…": "waiting for approval…"
+"ждёт подтверждения…": "waiting for approval…",
+"изображение в папке проекта ": "image is in the project bin ",
+"→ картинка в папке проекта ": "→ image is in the project bin ",
+"изображение уже есть в проекте: ": "image is already in the project: ",
+"→ изображение уже есть в проекте: ": "→ image is already in the project: ",
+"не удалось создать папку для картинок в проекте": "failed to create the image bin in the project",
+"Папка в проекте": "Project bin",
+"Папка в проекте Premiere для картинок из чата (внутри — подпапка pics)": "Premiere project bin for chat images (contains a pics subfolder)"
 }
 };
 var I18N_LANG = 'en';
