@@ -91,7 +91,7 @@ body {
 
 /* ---------- чат ---------- */
 #chatPane { flex: 0 1 auto; height: calc(150px * var(--ts)); min-height: calc(130px * var(--ts)); max-height: 70%; display: flex; flex-direction: column; overflow: hidden; border-top: 1px solid #333; background: #232323; }
-.chat-grip { flex: none; height: 6px; cursor: ns-resize; background: #333; border-bottom: 1px solid #2a2a2a; }
+.chat-grip { flex: none; height: calc(10px * var(--ts)); cursor: ns-resize; background: #333; }
 .chat-grip:hover { background: #1473e6; }
 .chat-head { flex: none; min-width: 0; display: flex; align-items: center; justify-content: space-between; padding: 5px 6px; border-bottom: 1px solid #333; font-size: calc(10.5px * var(--ts)); color: #8a8a8a; cursor: ns-resize; }
 .chat-head .pill { margin-left: 6px; }
@@ -118,8 +118,9 @@ body {
 
 .chat-input { flex: none; display: flex; padding: 6px 8px; align-items: center; }
 .chat-input .send-btn { margin-left: 5px; }
-.chat-resize { margin: 0; border-radius: 0; height: calc(10px * var(--ts)); background: #333; }
-.chat-resize::after { display: none; }
+#chatResize { margin: 0; border-radius: 0; height: calc(10px * var(--ts)); background: #333; }
+#chatResize:hover { background: #1473e6; }
+#chatResize::after { display: none; }
 #chatQ { height: calc(30px * var(--ts)); min-height: calc(30px * var(--ts)); max-height: calc(240px * var(--ts)); resize: none; line-height: 1.25; padding: 5px 8px; }
 .chat-input input, .chat-input textarea { flex: 1; min-width: 0; background: #0e0e0e; border: 1px solid #3a3a3a; border-radius: 4px; color: #f2f2f2; font-size: calc(12px * var(--ts)); padding: 6px 8px; outline: none; }
 .chat-input input:focus, .chat-input textarea:focus { border-color: #1473e6; }
