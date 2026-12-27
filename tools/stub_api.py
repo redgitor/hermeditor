@@ -49,6 +49,8 @@ class H(BaseHTTPRequestHandler):
             else:
                 st["status"] = "running"
             return self._send(200, {"object": "hermes.run", "run_id": rid, "status": st["status"],
+                                    "tool": "execute_code" if st["status"] == "running" else "",
+                                    "progress_at": st["t0"],
                                     "output": st.get("output", ""), "error": st.get("error", ""),
                                     "usage": {"total_tokens": 42} if st["status"] == "completed" else {}})
         if self.path == "/api/sessions":

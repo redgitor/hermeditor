@@ -260,7 +260,9 @@ var HERMEDITOR_STRINGS = {
 "→ изображение в проект: ": "→ image to project: ",
 "✗ dragstart: нет dataTransfer": "✗ dragstart: no dataTransfer",
 "→ dragstart: ": "→ dragstart: ",
-"→ dragend: dropEffect=": "→ dragend: dropEffect="
+"→ dragend: dropEffect=": "→ dragend: dropEffect=",
+"в очереди…": "queued…",
+"ждёт подтверждения…": "waiting for approval…"
 }
 };
 var I18N_LANG = 'en';

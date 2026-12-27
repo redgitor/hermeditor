@@ -409,6 +409,20 @@ async function stopActiveRun() {
   }
 }
 /* текст-заглушка в бабле агента, пока прогон идёт: что сейчас выполняет Hermes (поле tool в GET /v1/runs/{id}) и сколько секунд */
+let runStartAt = 0; /* unix-секунды старта текущего прогона: таймер в бабле, даже если gateway ещё не отдал progress_at */
+function progressText(d) {
+  const st = String((d && d.status) || '');
+  if (st === 'queued') return T('в очереди…');
+  if (st === 'waiting_for_approval') return T('ждёт подтверждения…');
+  const tool = String((d && d.tool) || '');
+  let base = tool ? tool + '…' : '…';
+  const pa = Number((d && d.progress_at) || 0) || runStartAt;
+  if (pa > 0) {
+    const sec = Math.max(0, Math.round(Date.now() / 1000 - pa));
+    base += ' (' + sec + T(' с)');
+  }
+  return base;
+}
 async function plainRun(sessionId, message, h) {
   h('run.started', {});
   stopRequested = false;
@@ -423,6 +437,7 @@ async function plainRun(sessionId, message, h) {
   const runId = j.run_id || '';
   if (!runId) throw new Error(T('gateway не вернул run_id: ') + JSON.stringify(j).slice(0, 120));
   activeRunId = runId;
+  runStartAt = Math.floor(Date.now() / 1000);
   flushSteers();
   $('stopBtn').hidden = false;
   logLine(T('● прогон ') + runId, 'dim');
@@ -447,6 +462,7 @@ async function plainRun(sessionId, message, h) {
         return;
       }
       /* queued / running / stopping / waiting_for_approval — ждём дальше */
+      h('run.progress', { status: st, tool: typeof sj.tool === 'string' ? sj.tool : '', progress_at: sj.progress_at || 0 });
     }
     throw new Error(T('таймаут ожидания прогона'));
   } finally {
@@ -507,6 +523,10 @@ async function runTask(cmd) {
     renderMsgs();
     let finalText = '';
     await plainRun(sid, cmd.prompt, (ev, d) => {
+      if (ev === 'run.progress') {
+        if (!finalText) { agentMsg.x = progressText(d); renderMsgs(); }
+        return;
+      }
       if (ev === 'assistant.completed') {
         const last = (d.messages || [])[0];
         if (last) {
@@ -956,6 +976,10 @@ async function runChatMessage(v, alreadyShown) {
     await applyModel(sid);
     let acc = '';
     await plainRun(sid, v, (ev, d) => {
+      if (ev === 'run.progress') {
+        if (!acc) { agentMsg.x = progressText(d); renderMsgs(); }
+        return;
+      }
       if (ev === 'assistant.delta' && d.delta) {
         acc += d.delta;
         agentMsg.x = acc;
