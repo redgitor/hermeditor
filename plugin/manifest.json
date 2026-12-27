@@ -21,7 +21,7 @@
   ],
   "requiredPermissions": {
       "network": { "domains": "all" },
-      "localFileSystem": "request",
+      "localFileSystem": "fullAccess",
       "clipboard": "readAndWrite"
     }
 }

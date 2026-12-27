@@ -408,6 +408,7 @@ async function stopActiveRun() {
     logLine(T('стоп: ') + e.message, 'dim');
   }
 }
+/* текст-заглушка в бабле агента, пока прогон идёт: что сейчас выполняет Hermes (поле tool в GET /v1/runs/{id}) и сколько секунд */
 async function plainRun(sessionId, message, h) {
   h('run.started', {});
   stopRequested = false;
@@ -587,15 +588,192 @@ function kickFollowQueue() {
   runChatMessage(next, true);
   return true;
 }
+/* ---------- картинки в чате (Hermes: MEDIA:<path>, markdown-картинки, вложения) ---------- */
+const CHAT_IMG_EXT = /\.(png|jpe?g|gif|webp|bmp)$/i;
+const CHAT_IMG_MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp' };
+function chatImgIsPath(p) {
+  const s = String(p || '').trim();
+  return /^[A-Za-z]:[\\/]/.test(s) || s.indexOf('/') === 0 || /^\\\\/.test(s) || /^~\//.test(s);
+}
+function stripTagQuotes(s) { return String(s || '').trim().replace(/^[`"'*_]+|[`"'*_]+$/g, '').trim(); }
+function chatImgName(p) { return String(p || '').split(/[\\/]/).pop() || 'image'; }
+function chatImgExt(p) { const m = /\.([A-Za-z0-9]+)$/.exec(String(p || '')); return m ? m[1].toLowerCase() : ''; }
+/* из текста сообщения вырезает ссылки на картинки; возвращает { text, imgs:[{path,name,dataUrl?,orig}] } */
+function splitMsgImages(raw) {
+  const text0 = String(raw || '');
+  const imgs = [];
+  let text = text0;
+  /* markdown-картинки: ![alt](data:image/... | C:/path.png) */
+  text = text.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (mm, alt, url) => {
+    if (/^data:image\/[a-zA-Z0-9.+-]+;base64,/i.test(url)) {
+      imgs.push({ dataUrl: url, name: alt || 'image', path: '', orig: mm });
+      return '';
+    }
+    const u = url.replace(/^file:\/\/\/?/i, '');
+    if (CHAT_IMG_EXT.test(u) && chatImgIsPath(u)) {
+      imgs.push({ path: u, name: chatImgName(u), orig: mm });
+      return '';
+    }
+    return mm;
+  });
+  /* MEDIA:<путь> — стандартный способ Hermes приложить файл к ответу */
+  text = text.replace(/[`"'*_]{0,3}MEDIA:\s*(?:`([^`\r\n]+)`|"([^"\r\n]+)"|'([^'\r\n]+)'|([^\r\n]+?\.(?:png|jpe?g|gif|webp|bmp))(?=[\s,;:)\]}`"'*]*\.?(?:\s|$|\r|\n)|$))(?:[`"'*_]{0,3})(?:\.(?=\s|$))?/gi, (mm, q1, q2, q3, q4) => {
+    const cand = stripTagQuotes(q1 || q2 || q3 || q4 || '').replace(/^file:\/\/\/?/i, '');
+    if (!CHAT_IMG_EXT.test(cand)) return mm;
+    imgs.push({ path: cand, name: chatImgName(cand), orig: mm });
+    return '';
+  });
+  /* вложения-скриншоты Hermes-десктопа: [Image attached at: C:\...\shot.png] (+ строка-подпись [screenshot]) */
+  let hadAttach = false;
+  text = text.replace(/^[ \t]*\[Image attached at:\s*([^\]\r\n]+?)\][ \t]*$/gm, (mm, p) => {
+    const path = String(p || '').trim();
+    if (!CHAT_IMG_EXT.test(path)) return mm;
+    hadAttach = true;
+    imgs.push({ path: path, name: chatImgName(path), orig: mm.trim() });
+    return '';
+  });
+  if (hadAttach) text = text.replace(/^[ \t]*\[screenshot\][ \t]*$/gm, '');
+  if (imgs.length) text = text.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  else text = text0;
+  return { text: text, imgs: imgs };
+}
+/* кэш картинок чата: путь|ширинаxвысота → { dataUrl, w, h, sw, sh } | { err: true } */
+const chatImgCache = new Map();
+const chatImgLoading = {};
+let chatImgRedrawT = null;
+function chatImgBoxPx() {
+  const ts = (typeof tsScale === 'function' ? tsScale() : 1) || 1;
+  const v = vp();
+  const fitW = Math.max(120, Math.round(((v.w || 380) - 24) * 0.88) - 18);
+  return { w: Math.min(Math.round(230 * ts), fitW), h: Math.round(200 * ts) };
+}
+function chatImgCacheKey(path) { const b = chatImgBoxPx(); return path + '|' + b.w + 'x' + b.h; }
+function chatImgGet(path) { return chatImgCache.get(chatImgCacheKey(path)); }
+function chatImgScheduleRedraw() {
+  if (chatImgRedrawT) return;
+  chatImgRedrawT = setTimeout(() => { chatImgRedrawT = null; try { renderMsgs(); } catch (e) { /* ignore */ } }, 30);
+}
+function chatImgBytesToU8(buf) {
+  if (!buf) return null;
+  if (typeof buf === 'string') { const u = new Uint8Array(buf.length); for (let i = 0; i < buf.length; i++) u[i] = buf.charCodeAt(i) & 0xFF; return u; }
+  if (buf instanceof Uint8Array) return buf;
+  if (typeof ArrayBuffer !== 'undefined' && buf instanceof ArrayBuffer) return new Uint8Array(buf);
+  if (buf.buffer && typeof buf.byteLength === 'number') return new Uint8Array(buf.buffer, buf.byteOffset || 0, buf.byteLength);
+  return null;
+}
+function readImageBytes(path, cb) {
+  /* браузерный стенд: window.__testReadImage(path) → Uint8Array / Promise */
+  try {
+    if (typeof window !== 'undefined' && window && typeof window.__testReadImage === 'function') {
+      const r = window.__testReadImage(path);
+      if (r && typeof r.then === 'function') { r.then((v) => cb(null, chatImgBytesToU8(v)), (e) => cb(e || new Error('read'))); return; }
+      cb(null, chatImgBytesToU8(r));
+      return;
+    }
+  } catch (e) { cb(e); return; }
+  let fsm = null;
+  try { fsm = require('fs'); } catch (e) { fsm = null; }
+  if (!fsm || typeof fsm.readFile !== 'function') { cb(new Error('fs unavailable')); return; }
+  try {
+    Promise.resolve(fsm.readFile(path)).then((buf) => cb(null, chatImgBytesToU8(buf)), (e) => cb(e || new Error('read failed')));
+  } catch (e) { cb(e); }
+}
+function chatImgLoad(path) {
+  const key = chatImgCacheKey(path);
+  if (!path || chatImgCache.has(key) || chatImgLoading[key]) return;
+  chatImgLoading[key] = true;
+  const box = chatImgBoxPx();
+  const finish = (val) => {
+    delete chatImgLoading[key];
+    chatImgCache.set(key, val);
+    while (chatImgCache.size > 80) { const k0 = chatImgCache.keys().next().value; chatImgCache.delete(k0); }
+    chatImgScheduleRedraw();
+  };
+  readImageBytes(path, (err, u8) => {
+    let val = null;
+    try {
+      if (err || !u8 || !u8.length) { val = { err: true }; }
+      else {
+        const ext = chatImgExt(path);
+        const mime = CHAT_IMG_MIME[ext] || 'image/png';
+        let dataUrl = 'data:' + mime + ';base64,' + bytesToB64(u8);
+        let w = 0, h = 0;
+        if (ext === 'png') {
+          const dec = pngDecode(u8);
+          if (dec && dec.width && dec.height) {
+            const k = Math.min(1, box.w / dec.width, box.h / dec.height);
+            if (k < 1 && dec.width * dec.height <= 6000000) {
+              /* UXP уменьшает <img> без сглаживания → ужимаем PNG сами под размер показа (1:1, чётко) */
+              const small = downscaleRgba(dec, Math.max(dec.width, dec.height) * k, false);
+              dataUrl = 'data:image/png;base64,' + bytesToB64(pngEncode(small.data, small.width, small.height));
+              w = small.width; h = small.height;
+            } else { w = dec.width; h = dec.height; }
+          }
+        }
+        if (!w || !h) { const dm = dataUrlDims(dataUrl); if (dm) { w = dm.w; h = dm.h; } }
+        let sw = w, sh = h;
+        if (w > 0 && h > 0) {
+          const k2 = Math.min(1, box.w / w, box.h / h);
+          sw = Math.max(1, Math.round(w * k2)); sh = Math.max(1, Math.round(h * k2));
+        }
+        val = { dataUrl: dataUrl, w: w, h: h, sw: sw, sh: sh };
+      }
+    } catch (e) { val = { err: true }; }
+    finish(val);
+  });
+}
+function chatImgEl(dataUrl, w, h, path, name) {
+  const wrap = document.createElement('div');
+  wrap.className = 'msg-img';
+  const im = document.createElement('img');
+  im.src = dataUrl;
+  im.alt = name || '';
+  if (w > 0 && h > 0) {
+    im.style.width = Math.max(1, Math.round(w)) + 'px';
+    im.style.height = Math.max(1, Math.round(h)) + 'px';
+  } else {
+    /* размеры неизвестны (gif/webp/bmp) — задаём ширину рамки, пропорции сохраняет сама картинка */
+    try { im.style.width = chatImgBoxPx().w + 'px'; } catch (e0) { /* ignore */ }
+    im.addEventListener('load', () => {
+      try {
+        const nw = im.naturalWidth || 0, nh = im.naturalHeight || 0;
+        if (!nw || !nh) return;
+        const box = chatImgBoxPx();
+        const k = Math.min(1, box.w / nw, box.h / nh);
+        im.style.width = Math.max(1, Math.round(nw * k)) + 'px';
+        im.style.height = Math.max(1, Math.round(nh * k)) + 'px';
+      } catch (e) { /* ignore */ }
+    });
+  }
+  wrap.appendChild(im);
+  return wrap;
+}
 function renderMsgs() {
   const el = $('msgs');
   el.innerHTML = '';
   chatMsgs.forEach((m) => {
     const d = document.createElement('div');
     d.className = 'msg ' + m.t;
-    d.textContent = mask(m.x);
+    const rawX = String((m && m.x) || '');
+    const parsed = (m.t === 'agent' || m.t === 'user') ? splitMsgImages(rawX) : null;
+    const bodyText = mask(parsed ? parsed.text : rawX);
+    if (bodyText !== '') d.appendChild(document.createTextNode(bodyText));
+    if (parsed) {
+      parsed.imgs.forEach((it) => {
+        if (it.dataUrl) { d.appendChild(chatImgEl(it.dataUrl, 0, 0, '', it.name || '')); return; }
+        const got = it.path ? chatImgGet(it.path) : null;
+        if (got && got.dataUrl) {
+          d.appendChild(chatImgEl(got.dataUrl, got.sw, got.sh, it.path, it.name));
+        } else if (got && got.err) {
+          /* файл не прочитался — оставляем исходную метку текстом */
+          d.appendChild(document.createTextNode((bodyText ? '\n' : '') + (it.orig || it.path)));
+        } else if (it.path) {
+          chatImgLoad(it.path);
+        }
+      });
+    }
     bindContext(d, () => [
-      { label: T('Копировать сообщение'), fn: () => copyText(m.x) },
+      { label: T('Копировать сообщение'), fn: () => copyText(rawX) },
       { label: T('Копировать весь чат'), fn: () => copyText(chatMsgs.map((x) => x.x).join('\n\n')) },
     ], true);
     el.appendChild(d);
