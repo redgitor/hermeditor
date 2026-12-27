@@ -916,6 +916,150 @@ async function tlFindRootItem(project, path) {
   }
   return found;
 }
+/* ---------- «Вставить на таймлайн»: overwrite-вставка картинки на свободную видеодорожку от плейхеда ---------- */
+function tlTickSeconds(t) { const x = t && Number(t.seconds); return Number.isFinite(x) ? x : null; }
+/* длительность, которую займёт картинка на таймлайне: из проекта, но не меньше 5 c (дефолт Premiere) и не больше 120 c;
+   именно на это окно [плейхед, плейхед+N] ищем дорожку без клипов */
+async function tlStillWindow(item) {
+  let dur = 0;
+  try {
+    let inS = 0, outS = 0;
+    if (typeof item.getInPoint === 'function') inS = tlTickSeconds(await item.getInPoint()) || 0;
+    if (typeof item.getOutPoint === 'function') outS = tlTickSeconds(await item.getOutPoint()) || 0;
+    dur = outS - inS;
+  } catch (e) { dur = 0; }
+  if (!(dur >= 0.5) || dur > 600) dur = 5;
+  return Math.max(5, Math.min(dur, 120));
+}
+/* есть ли на дорожке клип, пересекающий окно [t0, t0+win]? Время читаем батчами по 32 (быстрее на длинных
+   дорожках) с ранним выходом; если время клипа прочитать не удалось — считаем дорожку занятой */
+async function tlTrackHasClash(items, t0, win) {
+  for (let off = 0; off < items.length; off += 32) {
+    const chunk = items.slice(off, off + 32);
+    const pairs = await Promise.all(chunk.map(async (it) => {
+      try {
+        const s = tlTickSeconds(await it.getStartTime());
+        const e = tlTickSeconds(await it.getEndTime());
+        return (s === null || e === null) ? null : [s, e];
+      } catch (er) { return null; }
+    }));
+    for (let i = 0; i < pairs.length; i++) {
+      const pr = pairs[i];
+      if (!pr) return true;
+      if (pr[0] < t0 + win - 0.000001 && pr[1] > t0 + 0.000001) return true;
+    }
+  }
+  return false;
+}
+/* первая снизу (V1→Vn) видеодорожка, где окно [t0, t0+win] не пересекается ни с одним клипом; -1 — свободных нет */
+async function tlFreeVideoTrack(sequence, ppro, t0, win) {
+  const types = ppro.Constants && ppro.Constants.TrackItemType;
+  if (!types || types.CLIP == null) throw new Error('TrackItemType unavailable');
+  const vc = await sequence.getVideoTrackCount();
+  for (let i = 0; i < vc; i++) {
+    const track = await sequence.getVideoTrack(i);
+    const items = Array.from(await track.getTrackItems(types.CLIP, false) || []);
+    if (!items.length) return i;
+    const clash = await tlTrackHasClash(items, t0, win);
+    if (!clash) return i;
+  }
+  return -1;
+}
+/* существующая <папка>/pics или null (ничего не создаёт; поиск через FolderItem.cast — см. tlFindBin) */
+async function tlExistingPicsBin(project) {
+  try {
+    const root = await tlAsFolder(await project.getRootItem());
+    if (!root) return null;
+    const hm = await tlFindBin(root, projBinName());
+    if (!hm) return null;
+    return await tlFindBin(hm, 'pics');
+  } catch (e) { return null; }
+}
+async function insertImageOnTimeline(path, name) {
+  name = name || chatImgName(path);
+  const fail = (txt) => { setStatus(T(txt)); logLine(T('✗ ' + txt), 'dim'); };
+  try {
+    const ppro = premiereApi();
+    if (!ppro || !ppro.Project || typeof ppro.Project.getActiveProject !== 'function' ||
+        !ppro.SequenceEditor || typeof ppro.SequenceEditor.getEditor !== 'function') {
+      fail('Premiere API недоступен');
+      return;
+    }
+    const project = await ppro.Project.getActiveProject();
+    if (!project) { fail('нет активного проекта'); return; }
+    let sequence = null;
+    try { if (typeof project.getActiveSequence === 'function') sequence = await project.getActiveSequence(); } catch (e) { sequence = null; }
+    if (!sequence) { fail('нет активной секвенции'); return; }
+    let pos = null;
+    try { pos = await sequence.getPlayerPosition(); } catch (e) { pos = null; }
+    const t0 = tlTickSeconds(pos);
+    if (t0 === null) { fail('не удалось прочитать позицию плейхеда'); return; }
+    const NOMINAL = 5; /* дефолтная длина картинки в Premiere, пока не прочитали реальную */
+    let pics = await tlExistingPicsBin(project);
+    let pitem = pics ? await tlFindInBin(pics, path) : null;
+    let win = 0;
+    let idx = -1;
+    if (pitem) {
+      win = await tlStillWindow(pitem);
+      idx = await tlFreeVideoTrack(sequence, ppro, t0, win);
+    } else {
+      /* файла в pics ещё нет: сначала проверяем дорожки на минимальном окне — незачем создавать папки и импортировать, если вставить некуда */
+      idx = await tlFreeVideoTrack(sequence, ppro, t0, NOMINAL);
+      win = NOMINAL;
+      if (idx >= 0) {
+        pics = await tlEnsurePicsBin(project);
+        try { await project.importFiles([path], true, pics, false); } catch (e) { /* ignore */ }
+        pitem = await tlFindInBin(pics, path);
+        if (!pitem) pitem = await tlFindRootItem(project, path);
+        if (!pitem) { fail('не удалось найти изображение в проекте'); return; }
+        win = await tlStillWindow(pitem);
+        if (win > NOMINAL + 0.001) idx = await tlFreeVideoTrack(sequence, ppro, t0, win);
+      }
+    }
+    if (idx < 0) {
+      setStatus(T('все видеодорожки заняты в позиции плейхеда'));
+      logLine(T('✗ нет свободной видеодорожки от плейхеда на ') + win.toFixed(1) + T(' с'), 'dim');
+      return;
+    }
+    const editor = await ppro.SequenceEditor.getEditor(sequence);
+    if (!editor || typeof editor.createOverwriteItemAction !== 'function') { fail('Premiere API недоступен'); return; }
+    let time = pos;
+    if (!time && ppro.TickTime && typeof ppro.TickTime.createWithSeconds === 'function') time = ppro.TickTime.createWithSeconds(t0);
+    let ok = false, txErr = null;
+    project.lockedAccess(() => {
+      try {
+        ok = project.executeTransaction((compound) => {
+          const act = editor.createOverwriteItemAction(pitem, time, idx, 0);
+          if (!act || compound.addAction(act) === false) throw new Error('action rejected');
+        }, 'hermeditor: image to timeline');
+      } catch (e) { txErr = e; }
+    });
+    if (!ok) throw txErr || new Error('transaction failed');
+    let back = null;
+    try {
+      const types = ppro.Constants && ppro.Constants.TrackItemType;
+      const track = await sequence.getVideoTrack(idx);
+      const items = Array.from(await track.getTrackItems(types.CLIP, false) || []);
+      for (let k = 0; k < items.length; k++) {
+        const s = tlTickSeconds(await items[k].getStartTime());
+        const e = tlTickSeconds(await items[k].getEndTime());
+        if (s !== null && Math.abs(s - t0) < 0.5) back = { s: s, e: e };
+      }
+    } catch (e) { back = null; }
+    const trackName = 'V' + (idx + 1);
+    if (back) {
+      setStatus(T('изображение вставлено на таймлайн: ') + trackName + ' (' + back.s.toFixed(2) + T(' с)'));
+      logLine(T('→ таймлайн: ') + trackName + ' @ ' + t0.toFixed(2) + T(' с, длина ') + Math.max(0, back.e - back.s).toFixed(2) + T(' с'), 'ok');
+    } else {
+      setStatus(T('изображение вставлено на таймлайн: ') + trackName);
+      logLine(T('→ таймлайн: ') + trackName + ' @ ' + t0.toFixed(2) + T(' с (проверка по чтению не удалась)'), 'dim');
+    }
+  } catch (e) {
+    const m = (e && e.message) ? e.message : String(e);
+    setStatus(T('ошибка: ') + m);
+    logLine('✗ ' + m, 'dim');
+  }
+}
 function chatImgEl(dataUrl, w, h, path, name) {
   const wrap = document.createElement('div');
   wrap.className = 'msg-img';
@@ -941,7 +1085,7 @@ function chatImgEl(dataUrl, w, h, path, name) {
   }
   wrap.appendChild(im);
   if (path) {
-    wrap.title = T('ПКМ — отправить в проект; перетаскивание — в Premiere 27+');
+    wrap.title = T('ПКМ — отправить в проект или вставить на таймлайн; перетаскивание — в Premiere 27+');
     wrap.setAttribute('draggable', 'true');
     im.setAttribute('draggable', 'true');
     try { wrap.draggable = true; im.draggable = true; } catch (eD) { /* ignore */ }
@@ -974,6 +1118,7 @@ function chatImgEl(dataUrl, w, h, path, name) {
     im.addEventListener('dragend', onDragEnd);
     bindContext(wrap, () => [
       { label: T('Отправить в проект'), fn: () => { sendImageToProject(path, name || chatImgName(path)); } },
+      { label: T('Вставить на таймлайн'), fn: () => { insertImageOnTimeline(path, name || chatImgName(path)); } },
     ], true);
   }
   return wrap;

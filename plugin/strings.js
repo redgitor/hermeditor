@@ -249,7 +249,7 @@ var HERMEDITOR_STRINGS = {
 "промпт добавлен в поле чата": "prompt added to the chat field",
 "» добавлен в поле чата": "” added to the chat field",
 "Отправить в проект": "Send to project",
-"ПКМ — отправить в проект; перетаскивание — в Premiere 27+": "Right-click: send to project; drag-and-drop requires Premiere 27+",
+"ПКМ — отправить в проект или вставить на таймлайн; перетаскивание — в Premiere 27+": "Right-click: send to project or insert on the timeline; drag-and-drop requires Premiere 27+",
 "Premiere API недоступен": "Premiere API is not available",
 "✗ Premiere API недоступен": "✗ Premiere API is not available",
 "нет активного проекта": "no active project",
@@ -269,7 +269,21 @@ var HERMEDITOR_STRINGS = {
 "→ изображение уже есть в проекте: ": "→ image is already in the project: ",
 "не удалось создать папку для картинок в проекте": "failed to create the image bin in the project",
 "Папка в проекте": "Project bin",
-"Папка в проекте Premiere для картинок из чата (внутри — подпапка pics)": "Premiere project bin for chat images (contains a pics subfolder)"
+"Папка в проекте Premiere для картинок из чата (внутри — подпапка pics)": "Premiere project bin for chat images (contains a pics subfolder)",
+"Вставить на таймлайн": "Insert on timeline",
+"нет активной секвенции": "no active sequence",
+"✗ нет активной секвенции": "✗ no active sequence",
+"не удалось прочитать позицию плейхеда": "failed to read the playhead position",
+"✗ не удалось прочитать позицию плейхеда": "✗ failed to read the playhead position",
+"не удалось найти изображение в проекте": "failed to find the image in the project",
+"✗ не удалось найти изображение в проекте": "✗ failed to find the image in the project",
+"все видеодорожки заняты в позиции плейхеда": "all video tracks are busy at the playhead",
+"✗ нет свободной видеодорожки от плейхеда на ": "✗ no free video track from the playhead for ",
+"изображение вставлено на таймлайн: ": "image inserted on the timeline: ",
+"→ таймлайн: ": "→ timeline: ",
+" с, длина ": " s, length ",
+" с (проверка по чтению не удалась)": " s (readback check failed)",
+" с": " s"
 }
 };
 var I18N_LANG = 'en';
