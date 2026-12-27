@@ -8,7 +8,7 @@ A local UXP panel for Premiere Pro: task buttons and a chat send your request to
 **Hermes** agent (via its gateway) and Hermes does the work — including driving Premiere
 itself through the `premiere-pro` MCP. No internet needed, everything runs on your machine.
 
-Version in this bundle — **1.2.0** (shown in the top-left corner of the panel).
+Version in this bundle — **1.3.0** (shown in the top-left corner of the panel).
 What's new — in [`CHANGELOG.md`](CHANGELOG.md).
 
 ![hermeditor panel: buttons, the Send to chat menu and a chat with Hermes](docs/screenshot.png)
@@ -32,14 +32,14 @@ What's new — in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Installation (first time)
 
-The bundle (`hermeditor-1.2.0.7z`) contains:
+The bundle (`hermeditor-1.3.0.7z`) contains:
 
 | File | What it is |
 |---|---|
 | `install.cmd`, `install.ps1` | installer — double-click `install.cmd` |
 | `manifest.json`, `index.html`, `styles.css`, `strings.js`, `png.js`, `index.js` | the plugin itself — 6 files |
 | `assets\` | logo and UI PNG icons |
-| `hermeditor-1.2.0.ccx` | the same plugin as a single package for ZXP/UXP installers |
+| `hermeditor-1.3.0.ccx` | the same plugin as a single package for ZXP/UXP installers |
 | `README.md`, `README.ru.md`, `CHANGELOG.md`, `CHANGELOG.ru.md`, `LICENSE` | this guide (EN/RU), changelog (EN/RU) and the GPL-3.0 license text |
 
 ### Option 1 — installer (recommended)
@@ -61,7 +61,7 @@ The bundle (`hermeditor-1.2.0.7z`) contains:
 1. Close Premiere Pro.
 2. Create the folder:
    ```
-   C:\Program Files\Common Files\Adobe\UXP\Plugins\External\com.redgitor.hermeditor_1.2.0
+   C:\Program Files\Common Files\Adobe\UXP\Plugins\External\com.redgitor.hermeditor_1.3.0
    ```
    (writing to `Program Files` needs administrator confirmation).
 3. Copy `manifest.json`, `index.html`, `styles.css`, `strings.js`, `png.js`, `index.js` and the `assets` folder there.
@@ -74,7 +74,7 @@ The bundle (`hermeditor-1.2.0.7z`) contains:
 ### Option 3 — via .ccx package
 
 1. Close Premiere Pro.
-2. Open `hermeditor-1.2.0.ccx` with a UXP package installer (e.g. ZXP/UXP Installer
+2. Open `hermeditor-1.3.0.ccx` with a UXP package installer (e.g. ZXP/UXP Installer
    by AEScripts).
 3. Start Premiere Pro and open the panel: **Window → Extensions → hermeditor**.
 
@@ -143,16 +143,37 @@ button list → "＋ New button…"** (same menu: "New folder…", export/import
   enabled/disabled.
 - **Chat** (under the buttons): pick a model, type a message and press ▶ (Enter also sends);
   **■** stops a running request; **↻** starts a new session; the chat height can be dragged
-  with the handle bar above the chat. The chat pulls new messages by itself if desktop Hermes
-  writes to the same session.
+  with the handle bar above the chat (or by the chat header), the input field height — with
+  the bar above it, and it is remembered between restarts. The chat pulls new messages by
+  itself if desktop Hermes writes to the same session.
 - **Follow-up while a request is running**: the field stays active while Hermes works — type an
   addition and send it without waiting. The text goes into the current run as an out-of-band user
   message (the agent gets it after its current step, without stopping the task); several
   follow-ups in a row are fine. If the run is already finishing, the message is queued and sent
   as the next one after the answer.
+- **Step indicator**: while a run is in progress the agent bubble shows the current tool and
+  how long the step has been running (`web_search… (3 s)`, `execute_code… (12 s)`); for
+  tool-less replies a local timer ticks (`… (N s)`).
+- **Images in chat**: pictures from Hermes replies are shown right in the bubble — `MEDIA:<path>`
+  tags, markdown images and desktop screenshot attachments (`[Image attached at: …]`). PNG is
+  downscaled to the chat width (crisp, no pixel stairs), other formats are scaled; a file that
+  cannot be read stays as a `MEDIA:…` line. **Right-click an image**:
+  - **Send to project** — imports the file into the `<Project bin>/pics` bin (default
+    `hermeditor/pics`); folders are created automatically, re-sending the same picture does not
+    duplicate it;
+  - **Insert on timeline** — puts the picture at the playhead on the first free video track
+    (V1 → V2 → …): the track whose span under the picture length has no clips; existing clips
+    are neither shifted nor overwritten. If no track is free, the panel says so and changes
+    nothing.
+  Dragging an image with the mouse into the Project panel or Timeline works in Premiere Pro
+  27.0 and newer.
+- **Project bin** (settings): name of the root project bin for chat images (default
+  `hermeditor`; the `pics` subfolder is created inside).
 - **Search** — the field above the button list: searches names and task texts across all tabs.
 - **View** — buttons right of the search: list or square tiles.
 - **Run log** — at the bottom: what is happening (send, run, errors); collapsible.
+  **Right-click the log** → **Copy log** copies the whole text to the clipboard. Timeline insert
+  entries show the playhead position as Premiere timecode (`HH:MM:SS`) and the length in seconds.
 - **Eye** in the header — privacy mode: off → name masks → neutral names ("Button N",
   "Folder N", "Tab N"; prompt text becomes "Prompt text"). Display only — data is untouched,
   handy for screenshots and screen recordings.
@@ -202,6 +223,11 @@ To roll back, simply install the previous archive again.
   language selector.
 - The minimum Premiere version in the manifest (25.6) is the manifest format's lower bound,
   not a tested fact; testing was done on 26.5.
+- Dragging media from a panel into the Project panel or Timeline is supported by Adobe only
+  since Premiere Pro 27.0 — on 26.x use **Send to project** / **Insert on timeline** in the
+  image context menu.
+- The plugin asks for full file-system access (`localFileSystem: fullAccess`) to open images
+  from Hermes replies by the local path they come with; without it pictures cannot be shown.
 
 ---
 

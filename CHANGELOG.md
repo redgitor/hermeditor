@@ -5,6 +5,18 @@ English | [Русский](CHANGELOG.ru.md)
 All notable changes of the panel. Versions are in order, newest first.
 Version format: `MAJOR.MINOR.PATCH`, dates — 2026.
 
+## 1.3.0 — December 27, 2026
+
+- **Images in chat.** The panel shows pictures from Hermes replies: `MEDIA:<path>`, markdown images and desktop screenshot attachments. PNG is downscaled to the chat width (crisp, no pixel stairs), other formats are scaled. A file that cannot be read stays as a `MEDIA:…` line.
+- **Right-click an image → "Send to project".** Imports into the `<Project bin>/pics` bin (default `hermeditor/pics`); folders are created automatically and re-sending the same picture does not create duplicates.
+- **Right-click an image → "Insert on timeline".** Overwrites the image at the playhead on the first free video track (V1 → V2 → …): the track whose span under the image length has no clips; existing clips are neither shifted nor overwritten. If no track is free, a status message is shown and nothing changes.
+- **Dragging an image with the mouse** into the Project panel or Timeline (HTML5 drag with a local file) — works in Premiere Pro 27.0 and newer.
+- **"Project bin" setting** — name of the root project bin for pictures (default `hermeditor`, `pics` subfolder inside).
+- **Step indicator in chat.** While a run is in progress the agent bubble shows the current tool and step time (`web_search… (3 с)`, `execute_code… (12 с)`); for tool-less replies a local timer ticks (`… (N с)`).
+- **Run log:** right-click → **Copy log** copies the whole log to the clipboard; timeline insert entries show the playhead position as Premiere timecode (`HH:MM:SS`) and the clip length in seconds.
+- **Chat ergonomics:** the input field height is remembered across restarts (and scales with the text size); both resize handles look and feel the same.
+- **New manifest permission `fullAccess`** (reading images by path) — updating requires reinstalling via `install.cmd`.
+
 ## 1.2.0 — December 23, 2026
 
 - **Follow-up while a request is running**: the chat field stays active while Hermes works — type an addition and send it without waiting. The text goes into the running task (an out-of-band user message for the agent, delivered after its current step without stopping the work); several follow-ups in a row are fine. If the run is already finishing and does not accept it, the message is queued and sent automatically as the next message after the answer.
