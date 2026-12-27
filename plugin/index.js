@@ -2306,6 +2306,7 @@ $('modelsList').addEventListener('change', saveModelsList);
 $('tscaleSel').addEventListener('change', () => {
   pset('tscale', $('tscaleSel').value);
   applyTextScale($('tscaleSel').value);
+  applyChatQHeight();
   applyIconSize();
   renderSegs();
   renderContent();
@@ -2365,6 +2366,21 @@ bindContext($('content'), () => [
 ]);
 $('ePrompt').addEventListener('input', autoGrowPrompt);
 $('eBg').addEventListener('input', renderBgPick);
+/* высота поля ввода чата (сохраняется в store: chatQH — px при --ts = 1, 30..240; по умолчанию 30) */
+function savedChatQBase() {
+  const v = parseInt(pget('chatQH', '30'), 10);
+  return (Number.isFinite(v) && v >= 30 && v <= 240) ? v : 30;
+}
+function applyChatQHeight() {
+  try {
+    const base = savedChatQBase();
+    const ts = tsScale() || 1;
+    const q = $('chatQ');
+    if (!q) return;
+    if (base > 30) q.style.height = Math.round(base * ts) + 'px';
+    else q.style.height = '';
+  } catch (e) { /* ignore */ }
+}
 /* ручка высоты поля ввода в чате */
 let chatQDrag = null;
 $('chatResize').addEventListener('mousedown', (e) => {
@@ -2382,7 +2398,17 @@ document.addEventListener('mousemove', (e) => {
   h = Math.max(Math.round(30 * ts), Math.min(Math.round(240 * ts), h));
   $('chatQ').style.height = h + 'px';
 });
-document.addEventListener('mouseup', () => { chatQDrag = null; });
+document.addEventListener('mouseup', () => {
+  if (chatQDrag) {
+    try {
+      const ts = tsScale() || 1;
+      const h = $('chatQ').offsetHeight || 0;
+      const base = Math.max(30, Math.min(240, Math.round(h / ts)));
+      pset('chatQH', String(base));
+    } catch (e) { /* ignore */ }
+  }
+  chatQDrag = null;
+});
 let promptDrag = null;
 $('ePromptGrip').addEventListener('mousedown', (e) => {
   if (e.button === 2) return;
@@ -2792,7 +2818,7 @@ async function initCore() {
   apiKeyShown = false;
   renderApiKey();
   warnRemoteGateway();
-  try { $('chatQ').style.height = ''; } catch (e) { /* ignore */ }
+  applyChatQHeight();
   const savedChatH = parseInt(pget('chatH', '0'), 10);
   if (savedChatH >= 110) $('chatPane').style.height = savedChatH + 'px';
   $('viewList').className = 'icon-btn' + (view === 'list' ? ' on' : '');
