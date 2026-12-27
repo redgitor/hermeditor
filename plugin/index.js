@@ -278,6 +278,18 @@ function saveFolders() { saveJSON('folders', folders); }
 function saveCommands() { saveJSON('commands', commands); }
 
 /* ---------- log ---------- */
+/* текст журнала построчно (для ПКМ «Копировать журнал») */
+function logText() {
+  try {
+    const ll = $('logLines');
+    return Array.from(ll.children).map((d) => d.textContent).join('\n');
+  } catch (e) { return ''; }
+}
+function copyJournal() {
+  const t = logText();
+  if (!t) { setStatus(T('журнал пуст')); return; }
+  copyText(t);
+}
 function logLine(txt, cls) {
   const d = document.createElement('div');
   d.className = 'll';
@@ -2321,6 +2333,9 @@ $('resetBtn').onclick = async () => {
     logLine(T('⟲ новая сессия чата: ') + mask(chatSessionId));
   } catch (e) { setStatus(T('ошибка: ') + e.message); }
 };
+bindContext($('logPane'), () => [
+  { label: T('Копировать журнал'), fn: copyJournal },
+], true);
 $('logToggle').onclick = () => {
   const hid = !$('logLines').hidden;
   $('logLines').hidden = hid;

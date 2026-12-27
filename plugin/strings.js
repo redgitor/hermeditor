@@ -283,7 +283,9 @@ var HERMEDITOR_STRINGS = {
 "→ таймлайн: ": "→ timeline: ",
 " с, длина ": " s, length ",
 " с (проверка по чтению не удалась)": " s (readback check failed)",
-" с": " s"
+" с": " s",
+"Копировать журнал": "Copy log",
+"журнал пуст": "the log is empty"
 }
 };
 var I18N_LANG = 'en';
