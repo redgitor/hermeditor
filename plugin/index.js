@@ -185,6 +185,14 @@ let curModel = '';
 let iconSize = 24; /* размер иконок из настроек, px при 100% */
 var BG_PAL = ['', '#2b4a6b', '#1f4a45', '#3a2f5b', '#24462e', '#5a4520', '#5a2a2a', '#3d3d3d'];
 function bgValid(v) { return /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(v || ''); }
+/* UXP искажает углы CSS-обводки. Рамка — фон кнопки, содержимое — внутренняя заливка. */
+function addFace(el) {
+  const face = document.createElement('div');
+  face.className = 'face';
+  while (el.firstChild) face.appendChild(el.firstChild);
+  el.appendChild(face);
+  return face;
+}
 function renderBgPick() {
   try {
     const val = fieldVal($('eBg'));
@@ -195,9 +203,8 @@ function renderBgPick() {
     BG_PAL.forEach((col) => {
       const d = document.createElement('div');
       d.className = 'bg-sw' + ((col.toLowerCase() === val.toLowerCase()) ? ' sel' : '');
-      d.style.background = col || '#2a2a2a';
+      addFace(d).style.background = col || '#2a2a2a';
       d.title = col || T('стандартный');
-      d.appendChild(document.createTextNode(''));
       d.onclick = () => { $('eBg').value = col; renderBgPick(); };
       pal.appendChild(d);
     });
@@ -227,7 +234,7 @@ function renderApiKey() {
   const el = $('apiKey');
   if (el) el.value = apiKeyShown ? apiKeyRaw : (apiKeyRaw ? new Array(Math.min(apiKeyRaw.length, 80) + 1).join('\u2022') : '');
   const b = $('apiKeyEye');
-  if (b) b.textContent = apiKeyShown ? T('скрыть') : T('показать');
+  if (b) b.querySelector('.face').textContent = apiKeyShown ? T('скрыть') : T('показать');
 }
 /* предупреждение, если шлюз указан не на локальном адресе: ключ уйдёт по сети */
 let lastGwWarn = '';
@@ -1932,7 +1939,7 @@ function renderSegs() {
   tabs.forEach((c) => {
     const b = document.createElement('div');
     b.className = 'seg' + (c.id === cur ? ' on' : '');
-    b.textContent = mask(clientLabel(c.id));
+    addFace(b).textContent = mask(clientLabel(c.id));
     b.onclick = () => { cur = c.id; folderId = ''; pset('cur', c.id); renderSegs(); renderContent(); };
     bindContext(b, () => [
       { label: T('✎ Переименовать…'), fn: () => renameTab(c.id) },
@@ -1944,7 +1951,7 @@ function renderSegs() {
   });
   const add = document.createElement('div');
   add.className = 'seg add';
-  add.textContent = '＋';
+  addFace(add).textContent = '＋';
   add.title = T('Новая вкладка (или ПКМ по вкладке)');
   add.onclick = addTab;
   el.appendChild(add);
@@ -2107,7 +2114,8 @@ function cmdNode(c, showTabChip) {
     gname.textContent = mask(cmdName(c));
     b.appendChild(gname);
   }
-  if (c.bg) b.style.background = c.bg;
+  const face = addFace(b);
+  if (c.bg) face.style.background = c.bg;
   b.onclick = () => { if (suppressClick) { suppressClick = false; return; } runTask(c); };
   bindContext(b, (e) => { const p = pointerXY(e, b, false); openCommandMenu(c, p.x, p.y); return null; });
   attachDragReorder(b, c);
@@ -2135,6 +2143,7 @@ function folderNode(f) {
     const fnm = document.createElement('span'); fnm.className = 'name'; fnm.textContent = mask(folderName(f));
     b.appendChild(fg); b.appendChild(fnm);
   }
+  addFace(b);
   b.__folderObj = f;
   b.onclick = () => { if (suppressClick) { suppressClick = false; return; } folderId = f.id; renderContent(); };
   bindContext(b, () => {
@@ -2373,7 +2382,7 @@ function renderIconPick() {
     b.title = nm;
     const im = document.createElement('img');
     im.src = 'assets/icons/' + nm + '.png'; im.alt = nm;
-    b.appendChild(im);
+    addFace(b).appendChild(im);
     b.onclick = () => { selIcon = nm; selIconImg = ''; setIconPreview(); renderIconPick(); };
     el.appendChild(b);
   });
@@ -2393,7 +2402,7 @@ function autoGrowPrompt() {
 }
 function setEnabled(on) {
   const b = $('eEnabled');
-  b.textContent = on ? T('✓ вкл') : T('✗ выкл');
+  b.querySelector('.face').textContent = on ? T('✓ вкл') : T('✗ выкл');
   b.className = 'icon-btn' + (on ? ' on' : '');
   b.dataset.on = on ? '1' : '0';
 }
@@ -3051,7 +3060,9 @@ function dragEnd() {
 }
 $('chatGrip').addEventListener('mousedown', dragStart);
 $('chatHead').addEventListener('mousedown', (e) => {
-  if (e.target && e.target.id === 'resetBtn') return;
+  for (let n = e.target; n && n !== $('chatHead'); n = n.parentNode) {
+    if (n.id === 'resetBtn' || n.id === 'modelSel') return;
+  }
   dragStart(e);
 });
 document.addEventListener('mousemove', dragMove);
