@@ -127,7 +127,8 @@ function iconName(ic) {
   return ICON_NAMES.indexOf(ic) >= 0 ? ic : '';
 }
 function iconUrl(ic) { const n = iconName(ic); return n ? 'assets/icons/' + n + '.png' : ''; }
-function tsScale() { try { const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ts')); return v > 0 ? v : 1; } catch (e) { return 1; } }
+let tsCur = 1;
+function tsScale() { return tsCur > 0 ? tsCur : 1; }
 const imgDimCache = {};
 function dataUrlDims(url) {
   if (imgDimCache[url] !== undefined) return imgDimCache[url];
@@ -263,6 +264,7 @@ function setStatus(txt) { statusRaw = String(txt); const el = $('status'); if (e
 function applyStatusText() { if (!statusRaw) return; const el = $('status'); if (el) el.textContent = T(statusRaw); }
 function applyTextScale(v) {
   const s = parseFloat(v) || 1;
+  tsCur = s;
   try { document.documentElement.style.setProperty('--ts', String(s)); } catch (e) { /* ignore */ }
 }
 function clientLabel(id) {
@@ -2009,21 +2011,6 @@ function setIconPreview() {
   }
   el.textContent = selIcon || '▶';
 }
-/* UXP: при дробной высоте рамка снизу/справа теряется — округляем вверх до целых px */
-function crisp(el) {
-  try {
-    const r = el.getBoundingClientRect();
-    if (r.height > 4) el.style.height = Math.ceil(r.height) + 'px';
-    else el.style.height = ''; /* панель ещё не разложена — НЕ ставим 0, иначе кнопки «исчезают» */
-    if (r.width > 4) el.style.width = Math.ceil(r.width) + 'px';
-    else el.style.width = '';
-  } catch (e) { /* ignore */ }
-}
-function crispAll(root, sel) {
-  try {
-    Array.prototype.forEach.call((root || document).querySelectorAll(sel), crisp);
-  } catch (e) { /* ignore */ }
-}
 function applyIconSize() {
   try { document.documentElement.style.setProperty('--is', Math.round(iconSize * tsScale()) + 'px'); } catch (e) { /* ignore */ }
 }
@@ -2300,7 +2287,6 @@ function renderContent() {
     found.forEach((c) => wrap.appendChild(cmdNode(c, true)));
     el.appendChild(wrap);
     if (!found.length) el.appendChild(emptyBox(T('Ничего не найдено')));
-    crispAll(el, '.cmd, .sq');
     return;
   }
 
@@ -2322,7 +2308,6 @@ function renderContent() {
     inFolder.forEach((c) => wrap.appendChild(cmdNode(c, false)));
     el.appendChild(wrap);
     if (!inFolder.length) el.appendChild(emptyBox(T('Папка пуста — перетащите сюда кнопку из вкладки или ПКМ → «Переместить в…»')));
-    crispAll(el, '.cmd, .sq');
     return;
   }
 
@@ -2333,7 +2318,6 @@ function renderContent() {
   rootCmds.forEach((c) => wrap.appendChild(cmdNode(c, false)));
   el.appendChild(wrap);
   if (!tabFolders.length && !rootCmds.length) el.appendChild(emptyBox(T('Кнопок нет — ПКМ по этому месту → «Новая кнопка» / «Создать папку»')));
-  crispAll(el, '.cmd, .sq');
 }
 
 /* ---------- settings / CRUD ---------- */
@@ -2379,7 +2363,6 @@ function renderSettings() {
     hint.textContent = T('Выключенных кнопок нет. Все кнопки правятся по ПКМ во вкладке.');
     el.appendChild(hint);
   }
-  crispAll(el, '.btn-row');
 }
 function renderIconPick() {
   const el = $('iconPick');
@@ -3125,10 +3108,10 @@ async function initCore() {
   $('modelsList').value = pget('modelsList', '');
   iconSize = parseInt(pget('iconSize', '24'), 10) || 24;
   $('isizeSel').value = String(iconSize);
-  applyIconSize();
   $('tscaleSel').value = pget('tscale', '1');
   if (!$('tscaleSel').value) $('tscaleSel').value = '1';
   applyTextScale($('tscaleSel').value);
+  applyIconSize();
   curModel = normalizeModelValue(pget('model', ''));
   if (curModel !== pget('model', '')) pset('model', curModel);
   loadModels();
@@ -3145,43 +3128,29 @@ async function initCore() {
   $('viewGrid').className = 'icon-btn' + (view === 'grid' ? ' on' : '');
   try { setPrivacy(privacy); } catch (e) { showBootError(e); }
   setTab('btns');
-  renderSegs(); renderContent();
-  crispAll(document, '.pill, .icon-btn');
   ctxRenderBadge();
-  if (chatSessionId) loadChatHistory();
   /* низкая панель: журнал стартует свёрнутым, чтобы хватило места кнопкам и чату */
   if (vp().h < 520) { $('logLines').hidden = true; $('logToggle').innerHTML = ''; { const im = document.createElement('img'); im.src = 'assets/icons/chev-right.png'; im.alt = ''; $('logToggle').appendChild(im); } }
   logLine(T('● панель запущена; хранилище: ') + (storageMode === 'file' ? T('файл данных плагина (') + STORE_FILE + ')' : storageMode === 'local' ? 'localStorage' : T('память — НЕ сохраняется')));
   logLine(T('● нажми TEST для проверки gateway'));
   if (storeBrokenCopy) { setStatus(T('store.json повреждён — копия сохранена: ') + storeBrokenCopy); logLine(T('⚠ store.json не разобрался; исходный текст сохранён в ') + storeBrokenCopy, 'err'); }
   /* UXP иногда не отрисовывает первый рендер до показа панели — догоняем конечной серией перерисовок */
-  const kick = () => { try { renderSegs(); renderContent(); renderMsgs(); } catch (e) { /* ignore */ } };
-  setTimeout(kick, 60);
-  setTimeout(kick, 400);
-  setTimeout(kick, 1200);
-  if (typeof window !== 'undefined' && window.addEventListener) {
-    window.addEventListener('uxpshowpanel', kick);
-    window.addEventListener('focus', kick);
+  let lastWidth = 0, resizeTimer = null;
+  function refreshWidth() {
+    const width = $('segs').getBoundingClientRect().width;
+    if (width <= 0 || width === lastWidth) return;
+    lastWidth = width;
+    renderSegs();
   }
-  /* панель показывается позже старта: следим за размером окна — при изменении (в т.ч. первом появлении)
-     перерисовываем; после стабилизации размеров интервал снимается */
-  let lastVpW = -1, lastVpH = -1, stableTicks = 0, showTimer = null;
-  const kickShow = () => {
-    const v = vp();
-    if (v.w === lastVpW && v.h === lastVpH) {
-      if (v.w > 50 && v.h > 50) stableTicks++;
-      if (stableTicks > 12 && showTimer) { clearInterval(showTimer); showTimer = null; }
-      return;
-    }
-    stableTicks = 0;
-    lastVpW = v.w; lastVpH = v.h;
-    kick();
-    setTimeout(kick, 200);
-    setTimeout(kick, 700);
-  };
-  kickShow();
-  showTimer = setInterval(kickShow, 500);
-  try { document.addEventListener('visibilitychange', kickShow); } catch (e) { /* ignore */ }
+  function queueWidth() {
+    if (resizeTimer) clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(refreshWidth, 160);
+  }
+  [60, 400, 1200].forEach((ms) => setTimeout(refreshWidth, ms));
+  if (typeof window !== 'undefined' && window.addEventListener) {
+    ['resize', 'uxpshowpanel', 'focus'].forEach((name) => window.addEventListener(name, queueWidth));
+  }
+  document.addEventListener('visibilitychange', queueWidth);
 }
 
 /* показываем ошибки запуска прямо в панели (иначе в UXP панель просто пустая) */
