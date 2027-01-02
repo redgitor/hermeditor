@@ -285,7 +285,20 @@ var HERMEDITOR_STRINGS = {
 "Копировать журнал": "Copy log",
 "журнал пуст": "the log is empty",
 "длина ": "length ",
-"проверка по чтению не удалась": "readback check failed"
+"проверка по чтению не удалась": "readback check failed",
+"Токены в контексте сессии": "Tokens in session context",
+"сжато": "compressed",
+"токены в контексте: появятся после следующего ответа": "context tokens: will appear after the next reply",
+"токены в контексте сессии: ": "tokens in session context: ",
+" (точно)": " (exact)",
+" (≈ оценка)": " (≈ estimate)",
+"было до автосжатия: ": "before auto-compression: ",
+"⚡ автосжатие: контекст ": "⚡ auto-compression: context ",
+" → пересчитываю после ответа": " → recalculating after the reply",
+"контекст после автосжатия: ": "context after auto-compression: ",
+"Автосжатие": "Auto-compression",
+"пересчёт…": "recalculating…",
+"контекст сжат автосжатием": "context compressed automatically"
 }
 };
 var I18N_LANG = 'en';

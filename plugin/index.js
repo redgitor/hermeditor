@@ -297,8 +297,10 @@ function logLine(txt, cls) {
   t.className = 't';
   t.textContent = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   d.appendChild(t);
-  d.appendChild(document.createTextNode(' ' + mask(txt)));
-  if (cls) d.lastChild.className = cls;
+  const body = document.createElement('span');
+  body.textContent = ' ' + mask(txt);
+  if (cls) body.className = cls;
+  d.appendChild(body);
   const ll = $('logLines');
   ll.appendChild(d);
   while (ll.children.length > 300) ll.removeChild(ll.firstChild);
@@ -362,6 +364,7 @@ async function ensureChatSession() {
   chatSessionId = (j.session && j.session.id) || (j.id || '');
   if (!chatSessionId) throw new Error(T('не удалось создать сессию'));
   pset('chatSessionId', chatSessionId);
+  ctxReset();
   return chatSessionId;
 }
 
@@ -519,6 +522,8 @@ async function runTask(cmd) {
   busy = true;
   setStatus(T('запуск: ') + mask(cmd.name));
   logLine(T('→ запуск новой сессии: «') + cmd.name + '»');
+  let ctxBase = null;
+  let agentMsg = null;
   try {
     const res = await api('/api/sessions', { method: 'POST', body: '{}' });
     const j = await res.json();
@@ -527,9 +532,11 @@ async function runTask(cmd) {
     /* сессия кнопки становится текущей сессией чата — можно продолжать диалог */
     chatSessionId = sid;
     pset('chatSessionId', sid);
+    ctxReset();
     await applyModel(sid);
+    ctxBase = await ctxSnapshot(sid);
     chatMsgs = [{ t: 'user', x: cmd.prompt }];
-    const agentMsg = { t: 'agent', x: '…' };
+    agentMsg = { t: 'agent', x: '…' };
     chatMsgs.push(agentMsg);
     historySig = '';
     renderMsgs();
@@ -560,12 +567,12 @@ async function runTask(cmd) {
   } catch (e) {
     setStatus(T('ошибка: ') + e.message);
     logLine('✗ ' + e.message, 'dim');
-    agentMsg.x = T('ошибка: ') + e.message;
-    renderMsgs();
+    if (agentMsg) { agentMsg.x = T('ошибка: ') + e.message; renderMsgs(); }
   } finally {
     busy = false;
     historySig = '';
     renderMsgs();
+    if (ctxBase) { try { await ctxAfterRun(ctxBase); } catch (eC) { /* ignore */ } }
     if (!kickFollowQueue()) pollHistory();
   }
 }
@@ -1142,10 +1149,303 @@ function chatImgEl(dataUrl, w, h, path, name) {
   }
   return wrap;
 }
+/* ---------- индикатор контекста сессии ----------
+   context_tokens в Hermes — это prompt_tokens последнего вызова модели (как в футере).
+   REST отдаёт только накопительные счётчики сессии: P = input_tokens + cache_read_tokens +
+   cache_write_tokens (сумма prompt-токенов всех вызовов) и api_call_count.
+   Один вызов модели за ход — ΔP точно равен контексту. Несколько вызовов (инструменты) —
+   раскладываем точную ΔP по шагам через оценку прироста сообщений (оценка как у Hermes:
+   CJK ~1 токен, остальное ceil(UTF-8 байт / 4)).
+   Автосжатие определяем по уменьшению активной истории, сбросу счётчиков или смене сессии. */
+const CTX_FLASH_MS = 15000;
+const CTX_CJK_RE = /[\u1100-\u11ff\u2e80-\u9fff\ua960-\ua97f\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]/g;
+let ctxState = { sid: '', tokens: null, exact: false, P: 0, calls: 0, msgCount: 0, note: null };
+let ctxFlashTimer = null;
+let ctxReconciling = false;
+let ctxEpoch = 0; /* растёт при сбросе/смене сессии: старые прогоны не должны перетирать новый чат */
+
+function ctxUtf8Len(str) {
+  const s = String(str || '');
+  try { if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(s).length; } catch (e) { /* ignore */ }
+  try { return unescape(encodeURIComponent(s)).length; } catch (e2) { return s.length * 2; }
+}
+function ctxEstText(text) {
+  const s = String(text || '');
+  if (!s) return 0;
+  if (!/[^\x00-\x7F]/.test(s)) return Math.ceil(s.length / 4);
+  const dense = (s.match(CTX_CJK_RE) || []).length;
+  const rest = s.replace(CTX_CJK_RE, '');
+  return dense + Math.ceil(ctxUtf8Len(rest) / 4);
+}
+function ctxMsgTokens(m) {
+  const role = String((m && m.role) || '');
+  return ctxEstText(msgText(m || {})) + (role === 'tool' ? 14 : 10);
+}
+function ctxSort(list) {
+  return (list || []).slice().sort((a, b) => (Number(a && a.id) || 0) - (Number(b && b.id) || 0));
+}
+function ctxFmt(n) {
+  const v = Math.max(0, Math.round(Number(n) || 0));
+  if (v < 1000) return String(v);
+  const unit = v >= 1000000 ? 1000000 : 1000;
+  const sc = v / unit;
+  let txt = sc >= 100 ? sc.toFixed(1) : sc >= 10 ? sc.toFixed(1) : sc.toFixed(2);
+  txt = txt.replace(/\.0+$/, '').replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
+  return txt + (unit === 1000000 ? 'M' : 'K');
+}
+function ctxFmtFull(n) {
+  return String(Math.max(0, Math.round(Number(n) || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+}
+function ctxValText(tokens, exact) {
+  if (tokens == null) return '—';
+  return (exact ? '' : '≈ ') + ctxFmt(tokens);
+}
+function ctxSave() {
+  try { pset('ctxState', JSON.stringify(ctxState)); } catch (e) { /* ignore */ }
+}
+function ctxRenderBadge() {
+  try {
+    const b = $('ctxBadge');
+    if (!b) return;
+    if (!chatSessionId && !ctxState.sid) { b.hidden = true; return; }
+    b.hidden = false;
+    const hot = !!(ctxFlashTimer || (ctxState.note && ctxState.tokens == null));
+    if (hot) b.classList.add('hot'); else b.classList.remove('hot');
+    const v = $('ctxVal');
+    if (v) {
+      if (hot) v.textContent = '⚡ ' + T('сжато') + (ctxState.tokens != null ? ' · ' + ctxValText(ctxState.tokens, ctxState.exact) : '');
+      else v.textContent = ctxValText(ctxState.tokens, ctxState.exact);
+    }
+    let tip;
+    if (ctxState.tokens == null) tip = T('токены в контексте: появятся после следующего ответа');
+    else tip = T('токены в контексте сессии: ') + ctxFmtFull(ctxState.tokens) + (ctxState.exact ? T(' (точно)') : T(' (≈ оценка)'));
+    if (ctxState.note && ctxState.note.from != null) tip += '\n' + T('было до автосжатия: ') + ctxFmtFull(ctxState.note.from);
+    b.title = tip;
+  } catch (e) { /* ignore */ }
+}
+function ctxFlashNow() {
+  if (ctxFlashTimer) { clearTimeout(ctxFlashTimer); ctxFlashTimer = null; }
+  ctxRenderBadge();
+  ctxFlashTimer = setTimeout(() => { ctxFlashTimer = null; ctxRenderBadge(); }, CTX_FLASH_MS);
+}
+function ctxReset() {
+  ctxEpoch += 1;
+  ctxState = { sid: '', tokens: null, exact: false, P: 0, calls: 0, msgCount: 0, note: null };
+  if (ctxFlashTimer) { clearTimeout(ctxFlashTimer); ctxFlashTimer = null; }
+  ctxSave();
+  ctxRenderBadge();
+}
+function ctxRecordCompression(from, sid) {
+  ctxState.note = { from: from == null ? null : Math.round(from), to: null, approx: true, ts: Date.now(), sid: sid || ctxState.sid || '' };
+  if (from != null) {
+    logLine(T('⚡ автосжатие: контекст ') + ctxFmt(from) + T(' → пересчитываю после ответа'), 'amber');
+    setStatus(T('контекст сжат автосжатием'));
+  }
+  ctxFlashNow();
+}
+function ctxAppendNote() {
+  const n = ctxState.note;
+  if (!n) return;
+  if (n.sid && ctxState.sid && n.sid !== ctxState.sid) return;
+  for (let i = 0; i < chatMsgs.length; i++) {
+    if (chatMsgs[i] && chatMsgs[i].t === 'ctx' && chatMsgs[i].noteTs === n.ts) return;
+  }
+  chatMsgs.push({ t: 'ctx', x: n, noteTs: n.ts });
+}
+async function ctxGetMessages(sid) {
+  const res = await api('/api/sessions/' + sid + '/messages');
+  const j = await res.json();
+  const list = Array.isArray(j.data) ? j.data : (j.messages || []);
+  return { sid: String(j.session_id || sid), list: list };
+}
+async function ctxGetStats(sid) {
+  const res = await api('/api/sessions/' + sid);
+  const j = await res.json();
+  const s = (j && j.session) || j || {};
+  return {
+    id: String(s.id || sid),
+    P: (Number(s.input_tokens) || 0) + (Number(s.cache_read_tokens) || 0) + (Number(s.cache_write_tokens) || 0),
+    calls: Number(s.api_call_count) || 0,
+    msgCount: Number(s.message_count) || 0,
+  };
+}
+async function ctxSnapshot(sid) {
+  try {
+    const m = await ctxGetMessages(sid);
+    const st = await ctxGetStats(m.sid);
+    let lastId = 0;
+    for (let i = 0; i < m.list.length; i++) lastId = Math.max(lastId, Number(m.list[i].id) || 0);
+    return {
+      sid: m.sid, P: st.P, calls: st.calls, msgCount: st.msgCount, lastId: lastId,
+      tokens: ctxState.sid === m.sid ? ctxState.tokens : null,
+      exact: ctxState.sid === m.sid ? ctxState.exact : false,
+      epoch: ctxEpoch,
+    };
+  } catch (e) { return null; }
+}
+function ctxEstimateMulti(list, prev, st, dT, n) {
+  const sorted = ctxSort(list);
+  const lastId = prev.lastId || 0;
+  const before = lastId ? sorted.filter((x) => (Number(x.id) || 0) <= lastId) : [];
+  const after = lastId ? sorted.filter((x) => (Number(x.id) || 0) > lastId) : sorted;
+  let prevReply = 0;
+  for (let i = before.length - 1; i >= 0; i--) {
+    if (String(before[i].role) === 'assistant' && msgText(before[i]).trim()) { prevReply = ctxMsgTokens(before[i]); break; }
+  }
+  const gaps = [prevReply];
+  let seenAssistant = false;
+  for (let i = 0; i < after.length; i++) {
+    const mm = after[i];
+    if (String(mm.role || '') === 'assistant') { seenAssistant = true; gaps.push(ctxMsgTokens(mm)); }
+    else if (!seenAssistant) gaps[0] += ctxMsgTokens(mm);
+    else gaps[gaps.length - 1] += ctxMsgTokens(mm);
+  }
+  const g = [];
+  for (let k = 0; k < n; k++) g.push(k < gaps.length ? Math.max(0, gaps[k]) : 0);
+  const known = prev.tokens != null && prev.sid === st.id;
+  if (known && n > 1) {
+    const p1 = Math.max(0, Number(prev.tokens) || 0) + g[0];
+    let sumG = 0;
+    for (let k = 1; k < n; k++) sumG += g[k];
+    let W = 0;
+    for (let k = 1; k < n; k++) {
+      const wk = sumG > 0 ? g[k] / sumG : 1 / (n - 1);
+      W += (n - k) * wk;
+    }
+    if (W > 0) {
+      let G = (dT - n * p1) / W;
+      if (!isFinite(G) || G < 0) G = 0;
+      return Math.round(p1 + G);
+    }
+  }
+  let Gsum = 0;
+  for (let k = 1; k < n; k++) Gsum += g[k];
+  let guess = dT / n + Gsum / 2;
+  if (!isFinite(guess) || guess < 0) guess = dT / n;
+  return Math.round(guess);
+}
+async function ctxAfterRun(base) {
+  if (!base) return;
+  try {
+    let m = await ctxGetMessages(base.sid || chatSessionId);
+    let st = await ctxGetStats(m.sid);
+    let n = st.calls - (base.calls || 0);
+    let dT = st.P - (base.P || 0);
+    if (n === 0 && dT === 0) {
+      await new Promise((r) => setTimeout(r, 350));
+      m = await ctxGetMessages(base.sid || chatSessionId);
+      st = await ctxGetStats(m.sid);
+      n = st.calls - (base.calls || 0);
+      dT = st.P - (base.P || 0);
+    }
+    if (base.epoch !== ctxEpoch) return; /* за время прогона сессию сбросили/сменили — старый результат не наш */
+    const resolved = m.sid;
+    const prev = {
+      sid: base.sid || resolved, P: base.P || 0, calls: base.calls || 0, msgCount: base.msgCount || 0,
+      lastId: base.lastId || 0, tokens: base.tokens, exact: base.exact,
+    };
+    let compressed = false;
+    if (prev.sid && prev.sid !== resolved) compressed = true;
+    if (prev.P > 0 && st.P < prev.P) compressed = true;
+    if (prev.calls > 0 && st.calls < prev.calls) compressed = true;
+    if (prev.msgCount > 0 && st.msgCount < prev.msgCount) compressed = true;
+    if (!compressed && prev.lastId > 0 && m.list.length) {
+      let found = false;
+      for (let i = 0; i < m.list.length; i++) {
+        if (Number(m.list[i].id) === prev.lastId) { found = true; break; }
+      }
+      if (!found) compressed = true;
+    }
+    if (resolved && resolved !== chatSessionId) { chatSessionId = resolved; pset('chatSessionId', resolved); }
+    ctxState.sid = resolved;
+    if (compressed) {
+      const from = prev.tokens != null ? prev.tokens : null;
+      if (from != null) ctxRecordCompression(from, resolved);
+      ctxState.tokens = null;
+      ctxState.exact = false;
+    } else if (n >= 1 && dT > 0) {
+      if (n === 1) {
+        ctxState.tokens = Math.round(dT);
+        ctxState.exact = true;
+      } else {
+        ctxState.tokens = ctxEstimateMulti(m.list, prev, st, dT, n);
+        ctxState.exact = false;
+      }
+    }
+    ctxState.P = st.P;
+    ctxState.calls = st.calls;
+    ctxState.msgCount = st.msgCount;
+    if (ctxState.note && ctxState.note.to == null && ctxState.tokens != null) {
+      ctxState.note.to = ctxState.tokens;
+      ctxState.note.approx = !ctxState.exact;
+      logLine(T('контекст после автосжатия: ') + ctxValText(ctxState.tokens, ctxState.exact), 'amber');
+      ctxFlashNow();
+    }
+    ctxSave();
+    ctxAppendNote();
+    ctxRenderBadge();
+    renderMsgs();
+  } catch (e) { /* тихо: индикатор не должен ломать чат */ }
+}
+async function ctxReconcile(sid, j) {
+  if (!sid || ctxReconciling) return;
+  ctxReconciling = true;
+  const ep = ctxEpoch;
+  try {
+    const resolved = String((j && j.session_id) || sid);
+    if (resolved && resolved !== chatSessionId) { chatSessionId = resolved; pset('chatSessionId', resolved); }
+    const st = await ctxGetStats(resolved);
+    if (ep !== ctxEpoch) return; /* чат сбросили, пока читали статистику */
+    const prevSid = ctxState.sid;
+    if (prevSid && prevSid !== resolved) {
+      let parent = '';
+      try {
+        const rr = await api('/api/sessions/' + resolved);
+        const jj = await rr.json();
+        const ss = (jj && jj.session) || jj || {};
+        parent = String(ss.parent_session_id || '');
+      } catch (e0) { /* ignore */ }
+      const from = ctxState.tokens;
+      if (from != null && (!parent || parent === prevSid)) ctxRecordCompression(from, resolved);
+      ctxState.sid = resolved;
+      ctxState.tokens = null;
+      ctxState.exact = false;
+      if (!ctxState.note || (ctxState.note.sid && ctxState.note.sid !== resolved)) ctxState.note = null;
+    } else if (!prevSid) {
+      ctxState.sid = resolved;
+    } else if (ctxState.P > 0 && ctxState.msgCount > 0 && st.msgCount < ctxState.msgCount) {
+      if (ctxState.tokens != null) ctxRecordCompression(ctxState.tokens, resolved);
+      ctxState.tokens = null;
+      ctxState.exact = false;
+    }
+    ctxState.P = st.P;
+    ctxState.calls = st.calls;
+    ctxState.msgCount = st.msgCount;
+    ctxSave();
+    ctxAppendNote();
+    ctxRenderBadge();
+  } catch (e) { /* тихо */ } finally { ctxReconciling = false; }
+}
+
 function renderMsgs() {
   const el = $('msgs');
   el.innerHTML = '';
   chatMsgs.forEach((m) => {
+    if (m && m.t === 'ctx') {
+      const n = m.x || {};
+      const nd = document.createElement('div');
+      nd.className = 'ctx-note';
+      const l1 = document.createElement('span'); l1.className = 'cn-line';
+      const tx = document.createElement('span'); tx.className = 'cn-txt';
+      const fromTxt = n.from != null ? ctxFmt(n.from) : '—';
+      const toTxt = n.to != null ? ((n.approx ? '≈ ' : '') + ctxFmt(n.to)) : T('пересчёт…');
+      tx.textContent = '⚡ ' + T('Автосжатие') + ' · ' + fromTxt + ' → ' + toTxt;
+      const l2 = document.createElement('span'); l2.className = 'cn-line';
+      nd.appendChild(l1); nd.appendChild(tx); nd.appendChild(l2);
+      nd.title = T('контекст сжат автосжатием');
+      el.appendChild(nd);
+      return;
+    }
     const d = document.createElement('div');
     d.className = 'msg ' + m.t;
     const rawX = String((m && m.x) || '');
@@ -1200,6 +1500,7 @@ async function loadChatHistory() {
     const items = historyItems(j.data || j.messages || []);
     historySig = JSON.stringify(items);
     chatMsgs = items;
+    try { await ctxReconcile(chatSessionId, j); ctxAppendNote(); } catch (eC) { /* ignore */ }
     renderMsgs();
   } catch (e) {
     historySig = '';
@@ -1225,6 +1526,7 @@ async function pollHistory() {
     if (sig !== historySig) {
       historySig = sig;
       chatMsgs = items;
+      try { await ctxReconcile(chatSessionId, j); ctxAppendNote(); } catch (eC) { /* ignore */ }
       renderMsgs();
     }
   } catch (e) { /* тихо: gateway может быть занят */ }
@@ -1262,9 +1564,11 @@ async function runChatMessage(v, alreadyShown) {
   historySig = '';
   renderMsgs();
   logLine(T('→ чат-сообщение в сессию ') + mask(chatSessionId || T('(новая)')));
+  let ctxBase = null;
   try {
     const sid = await ensureChatSession();
     await applyModel(sid);
+    ctxBase = await ctxSnapshot(sid);
     let acc = '';
     await plainRun(sid, v, (ev, d) => {
       if (ev === 'run.progress') {
@@ -1293,6 +1597,7 @@ async function runChatMessage(v, alreadyShown) {
     busy = false;
     historySig = '';
     renderMsgs();
+    if (ctxBase) { try { await ctxAfterRun(ctxBase); } catch (eC) { /* ignore */ } }
     if (!kickFollowQueue()) pollHistory();
   }
 }
@@ -2336,6 +2641,7 @@ $('resetBtn').onclick = async () => {
     const j = await res.json();
     chatSessionId = (j.session && j.session.id) || j.id || '';
     pset('chatSessionId', chatSessionId);
+    ctxReset();
     chatMsgs = [{ t: 'sys', x: T('Сессия сброшена.') }];
     renderMsgs();
     logLine(T('⟲ новая сессия чата: ') + mask(chatSessionId));
@@ -2802,6 +3108,20 @@ async function initCore() {
   if (!tabs.some((t) => t.id === cur)) cur = tabs[0].id;
   folderId = '';
   chatSessionId = pget('chatSessionId', '');
+  try {
+    const sc = loadJSON('ctxState', null);
+    if (sc && typeof sc === 'object' && sc.sid && sc.sid === chatSessionId) {
+      ctxState = {
+        sid: String(sc.sid),
+        tokens: (typeof sc.tokens === 'number' ? sc.tokens : null),
+        exact: !!sc.exact,
+        P: Number(sc.P) || 0,
+        calls: Number(sc.calls) || 0,
+        msgCount: Number(sc.msgCount) || 0,
+        note: (sc.note && typeof sc.note === 'object' && sc.note.ts) ? sc.note : null,
+      };
+    }
+  } catch (eCtx0) { /* ignore */ }
   $('modelsList').value = pget('modelsList', '');
   iconSize = parseInt(pget('iconSize', '24'), 10) || 24;
   $('isizeSel').value = String(iconSize);
@@ -2827,6 +3147,7 @@ async function initCore() {
   setTab('btns');
   renderSegs(); renderContent();
   crispAll(document, '.pill, .icon-btn');
+  ctxRenderBadge();
   if (chatSessionId) loadChatHistory();
   /* низкая панель: журнал стартует свёрнутым, чтобы хватило места кнопкам и чату */
   if (vp().h < 520) { $('logLines').hidden = true; $('logToggle').innerHTML = ''; { const im = document.createElement('img'); im.src = 'assets/icons/chev-right.png'; im.alt = ''; $('logToggle').appendChild(im); } }

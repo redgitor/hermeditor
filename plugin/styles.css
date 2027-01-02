@@ -94,7 +94,7 @@ body {
 .chat-grip { flex: none; height: calc(10px * var(--ts)); cursor: ns-resize; background: #333; }
 .chat-grip:hover { background: #1473e6; }
 .chat-head { flex: none; min-width: 0; display: flex; align-items: center; justify-content: space-between; padding: 5px 6px; border-bottom: 1px solid #333; font-size: calc(10.5px * var(--ts)); color: #8a8a8a; cursor: ns-resize; }
-.chat-head .pill { margin-left: 6px; }
+.chat-head .pill { margin-left: 6px; display: flex; align-items: center; justify-content: center; height: calc(30px * var(--ts)); line-height: calc(28px * var(--ts)); }
 
 .chat-head span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; max-width: 42%; }
 .model-wrap { flex: 1 1 0; min-width: 0; overflow: hidden; display: flex; }
@@ -242,3 +242,13 @@ body.modal-open .p-head, body.modal-open .diag, body.modal-open .view, body.moda
 .bg-sw:hover { border-color: #4a4a4a; }
 .bg-sw.sel { border-color: #1473e6; }
 .cmd .ico img.ci, .sq .ico img.ci { border-radius: 5px; }
+
+/* ---------- индикатор контекста сессии ---------- */
+.ctx-pill { cursor: default; min-width: 0; }
+.chat-head .ctx-pill #ctxVal { max-width: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
+.ctx-pill:hover { color: #b8c4d4; border-color: #404040; background: #2d2d2d; }
+.ctx-pill.hot, .ctx-pill.hot:hover { color: #ffc36b; border-color: #7a5f25; background: #3a2f1c; }
+.ctx-note { flex: none; align-self: stretch; display: flex; align-items: center; margin: 2px 0 6px; }
+.ctx-note .cn-line { flex: 1; height: 1px; background: #3d3526; }
+.ctx-note .cn-txt { flex: none; background: #2c2517; border: 1px solid #4d3f22; border-radius: 10px; padding: calc(2px * var(--ts)) calc(8px * var(--ts)); color: #d9a650; font-size: calc(10px * var(--ts)); line-height: calc(15px * var(--ts)); white-space: nowrap; max-width: 92%; overflow: hidden; text-overflow: ellipsis; }
+.ll .amber { color: #e0a84a; }
