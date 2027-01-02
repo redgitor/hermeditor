@@ -8,7 +8,7 @@ A local UXP panel for Premiere Pro: task buttons and a chat send your request to
 **Hermes** agent (via its gateway) and Hermes does the work — including driving Premiere
 itself through the `premiere-pro` MCP. No internet needed, everything runs on your machine.
 
-Version in this bundle — **1.3.0** (shown in the top-left corner of the panel).
+Version in this bundle — **1.3.1** (shown in the top-left corner of the panel).
 What's new — in [`CHANGELOG.md`](CHANGELOG.md).
 
 ![hermeditor panel: buttons, the Send to chat menu and a chat with Hermes](docs/screenshot.png)
@@ -32,14 +32,14 @@ What's new — in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Installation (first time)
 
-The bundle (`hermeditor-1.3.0.7z`) contains:
+The bundle (`hermeditor-1.3.1.7z`) contains:
 
 | File | What it is |
 |---|---|
 | `install.cmd`, `install.ps1` | installer — double-click `install.cmd` |
 | `manifest.json`, `index.html`, `styles.css`, `strings.js`, `png.js`, `index.js` | the plugin itself — 6 files |
 | `assets\` | logo and UI PNG icons |
-| `hermeditor-1.3.0.ccx` | the same plugin as a single package for ZXP/UXP installers |
+| `hermeditor-1.3.1.ccx` | the same plugin as a single package for ZXP/UXP installers |
 | `README.md`, `README.ru.md`, `CHANGELOG.md`, `CHANGELOG.ru.md`, `LICENSE` | this guide (EN/RU), changelog (EN/RU) and the GPL-3.0 license text |
 
 ### Option 1 — installer (recommended)
@@ -61,7 +61,7 @@ The bundle (`hermeditor-1.3.0.7z`) contains:
 1. Close Premiere Pro.
 2. Create the folder:
    ```
-   C:\Program Files\Common Files\Adobe\UXP\Plugins\External\com.redgitor.hermeditor_1.3.0
+   C:\Program Files\Common Files\Adobe\UXP\Plugins\External\com.redgitor.hermeditor_1.3.1
    ```
    (writing to `Program Files` needs administrator confirmation).
 3. Copy `manifest.json`, `index.html`, `styles.css`, `strings.js`, `png.js`, `index.js` and the `assets` folder there.
@@ -74,7 +74,7 @@ The bundle (`hermeditor-1.3.0.7z`) contains:
 ### Option 3 — via .ccx package
 
 1. Close Premiere Pro.
-2. Open `hermeditor-1.3.0.ccx` with a UXP package installer (e.g. ZXP/UXP Installer
+2. Open `hermeditor-1.3.1.ccx` with a UXP package installer (e.g. ZXP/UXP Installer
    by AEScripts).
 3. Start Premiere Pro and open the panel: **Window → Extensions → hermeditor**.
 

@@ -5,6 +5,11 @@ English | [Русский](CHANGELOG.ru.md)
 All notable changes of the panel. Versions are in order, newest first.
 Version format: `MAJOR.MINOR.PATCH`, dates — 2026.
 
+## 1.3.1 — January 2, 2027
+
+- **Context indicator in the chat header.** Shows the session context size: an exact value after a single call and an approximate `≈` value after a tool chain. During automatic compression it shows `⚡ compressed`; details are in the tooltip and log.
+- **Rounded corners without clipped edges.** In Premiere, the right and bottom edges of every framed element looked cut off. Borders are now drawn with a filled outline and a nested inner fill; text fields and secondary surfaces have no outline. The design and custom button colours are preserved.
+
 ## 1.3.0 — December 27, 2026
 
 - **Images in chat.** The panel shows pictures from Hermes replies: `MEDIA:<path>`, markdown images and desktop screenshot attachments. PNG is downscaled to the chat width (crisp, no pixel stairs), other formats are scaled. A file that cannot be read stays as a `MEDIA:…` line.

@@ -8,7 +8,7 @@
 в локальный **Hermes** (через его шлюз), а Hermes выполняет работу — в том числе управляет
 самим Premiere через MCP `premiere-pro`. Интернет не нужен, всё крутится на твоём компьютере.
 
-Версия в этом комплекте — **1.3.0** (показана в левом верхнем углу панели).
+Версия в этом комплекте — **1.3.1** (показана в левом верхнем углу панели).
 Что нового — в файле [`CHANGELOG.ru.md`](CHANGELOG.ru.md).
 
 ![Панель hermeditor: кнопки, меню «Отправить в чат» и чат с Hermes](docs/screenshot.png)
@@ -32,14 +32,14 @@
 
 ## Установка (первый раз)
 
-В комплекте (`hermeditor-1.3.0.7z`) лежат:
+В комплекте (`hermeditor-1.3.1.7z`) лежат:
 
 | Файл | Что это |
 |---|---|
 | `install.cmd`, `install.ps1` | установщик — двойной клик по `install.cmd` |
 | `manifest.json`, `index.html`, `styles.css`, `strings.js`, `png.js`, `index.js` | сам плагин — 6 файлов |
 | `assets\` | логотип и PNG-иконки интерфейса |
-| `hermeditor-1.3.0.ccx` | тот же плагин одним пакетом для ZXP/UXP-установщика |
+| `hermeditor-1.3.1.ccx` | тот же плагин одним пакетом для ZXP/UXP-установщика |
 | `README.md`, `README.ru.md`, `CHANGELOG.md`, `CHANGELOG.ru.md`, `LICENSE` | инструкция и история версий (EN/RU) и текст лицензии (GPL-3.0) |
 
 ### Способ 1 — установщик (рекомендуется)
@@ -61,7 +61,7 @@
 1. Закройте Premiere Pro.
 2. Создайте папку:
    ```
-   C:\Program Files\Common Files\Adobe\UXP\Plugins\External\com.redgitor.hermeditor_1.3.0
+   C:\Program Files\Common Files\Adobe\UXP\Plugins\External\com.redgitor.hermeditor_1.3.1
    ```
    (для записи в `Program Files` потребуется подтверждение администратора).
 3. Скопируйте туда `manifest.json`, `index.html`, `styles.css`, `strings.js`, `png.js`, `index.js` и папку `assets`.
@@ -74,7 +74,7 @@
 ### Способ 3 — через пакет .ccx
 
 1. Закройте Premiere Pro.
-2. Откройте `hermeditor-1.3.0.ccx` установщиком UXP-пакетов (например, ZXP/UXP Installer
+2. Откройте `hermeditor-1.3.1.ccx` установщиком UXP-пакетов (например, ZXP/UXP Installer
    от AEScripts).
 3. Запустите Premiere Pro и откройте панель: **Окно → Расширения → hermeditor**.
 
